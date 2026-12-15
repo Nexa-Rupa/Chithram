@@ -1,0 +1,30 @@
+# Builds the Windows installer when a version tag is pushed
+# (git tag v0.2.0 && git push origin v0.2.0) and attaches it to a draft GitHub release.
+# macOS and Linux come later: add them to the matrix below (the electron-builder
+# config in package.json already has mac and linux targets).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Package and upload to the draft release
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,121 @@
+{
+  "name": "chithram",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n api,web -c magenta,cyan \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch --clear-screen=false server/main.ts",
+    "dev:web": "vite",
+    "build": "npm run build:web && npm run build:remotion && npm run build:electron",
+    "start": "tsx server/main.ts",
+    "studio": "remotion studio render/index.ts",
+    "build:web": "vite build",
+    "build:remotion": "remotion bundle render/index.ts --out-dir build/remotion-bundle",
+    "build:electron": "node tools/build-electron.mjs",
+    "app": "npm run build && electron .",
+    "app:dev": "npm run build:electron && electron .",
+    "mcp": "tsx server/mcp-stdio.ts",
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "pack:win": "npm run build && electron-builder --win --dir --publish never",
+    "icon": "electron tools/make-icon.mjs",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@remotion/google-fonts": "4.0.547",
+    "@remotion/install-whisper-cpp": "^4.0.547",
+    "@remotion/media-parser": "^4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "express": "^5.1.0",
+    "kokoro-js": "^1.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.547",
+    "@remotion/cli": "4.0.547",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "concurrently": "^9.2.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0"
+  },
+  "allowScripts": {
+    "electron@45.7.0": true
+  },
+  "description": "Free, open-source AI video studio that runs on your computer. Connect it to Claude or any MCP app.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nexa-Rupa/chithram.git"
+  },
+  "homepage": "https://github.com/Nexa-Rupa/chithram",
+  "author": "Chithram contributors",
+  "main": "dist-electron/main.mjs",
+  "build": {
+    "appId": "org.chithram.studio",
+    "productName": "Chithram",
+    "copyright": "Chithram contributors · MIT",
+    "asar": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build/resources"
+    },
+    "files": [
+      "dist-electron/**",
+      "dist/**",
+      "build/remotion-bundle/**",
+      "package.json",
+      "LICENSE",
+      "!dist-electron/*.map",
+      "!node_modules/@remotion/{bundler,cli,studio,studio-server,studio-shared}/**",
+      "!node_modules/{typescript,vite,esbuild,@esbuild,electron-builder,tsx,concurrently,@vitejs}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v3/{linux,darwin}/**",
+      "!node_modules/onnxruntime-web/dist/*.{wasm,mjs.map,js.map}"
+    ],
+    "extraMetadata": {
+      "main": "dist-electron/main.mjs"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/resources/icon.png",
+      "artifactName": "Chithram-Setup-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.video",
+      "icon": "build/resources/icon.png",
+      "artifactName": "Chithram-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "icon": "build/resources/icon.png",
+      "artifactName": "Chithram-${version}-linux-${arch}.${ext}"
+    }
+  }
+}

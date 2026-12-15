@@ -1,0 +1,410 @@
+import express from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { STYLES, STYLE_FIELDS, CAPTION_STYLES, type AvatarRef, type Project, type Script, type StyleId } from '../shared/types.ts';
+import { listAvatars } from './avatars.ts';
+import { parseScript, styleRules, templateScript, writeScript } from './script.ts';
+import { importMedia } from './media.ts';
+import { MCP_CLIENTS, claudeDesktopConfigFiles, installClaudeDesktop, installMcpClient, mcpLaunch, mountMcp } from './mcp.ts';
+import http from 'node:http';
+import { VoiceError, clearVoiceCache, listVoiceLibrary, localPreview, normalizeVoice, providerStatus, sarvamPreview, testElevenKey, testHeygenKey, testSarvamKey } from './voices.ts';
+import type { VoiceCollection } from '../shared/types.ts';
+import { getSecret, secretStatus, setSecret, type SecretName } from './settings.ts';
+import { testAnthropicKey } from './script.ts';
+import { currentWriter, listModels, providersView, setWriter, testProvider, writerLabel } from './ai.ts';
+import { MEDIA_DIR, produce } from './render.ts';
+import { APP_ROOT, DATA_DIR, PORT } from './paths.ts';
+import { installComponent, setupStatus } from './setup.ts';
+
+// Secrets (HEYGEN_API_KEY, ANTHROPIC_API_KEY) live in .env on the server, never in the browser.
+for (const f of [path.join(APP_ROOT, '.env'), path.join(DATA_DIR, '.env')]) if (fs.existsSync(f)) process.loadEnvFile(f);
+
+const DB_FILE = path.join(DATA_DIR, 'projects.json');
+fs.mkdirSync(MEDIA_DIR, { recursive: true });
+
+// ---- tiny JSON store -------------------------------------------------------
+const projects = new Map<string, Project>(
+  fs.existsSync(DB_FILE) ? (JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) as Project[]).map((p) => [p.id, p]) : [],
+);
+// jobs interrupted by a restart can't resume
+for (const p of projects.values()) {
+  p.voice = normalizeVoice(p.voice);
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) Object.assign(p, { status: 'error', message: 'Server restarted during render. Generate again.' });
+}
+let saveTimer: NodeJS.Timeout | null = null;
+function save() {
+  saveTimer ??= setTimeout(() => {
+    saveTimer = null;
+    fs.writeFileSync(DB_FILE, JSON.stringify([...projects.values()], null, 1));
+  }, 300);
+}
+
+// ---- render queue: one video at a time (one PC) ----------------------------
+const queue: string[] = [];
+let busy = false;
+async function pump() {
+  if (busy) return;
+  const id = queue.shift();
+  if (!id) return;
+  const p = projects.get(id);
+  if (!p) return pump();
+  busy = true;
+  try {
+    await produce(p, `http://localhost:${PORT}`, (patch) => {
+      Object.assign(p, patch);
+      save();
+    });
+  } catch (err) {
+    console.error('[render]', err);
+    Object.assign(p, { status: 'error', message: (err as Error).message.slice(0, 300) });
+    save();
+  } finally {
+    busy = false;
+    pump();
+  }
+}
+
+// ---- API -------------------------------------------------------------------
+const app = express();
+// Desktop app: only this computer may talk to Chithram. Reject other Host headers (DNS rebinding).
+app.use((req, res, next) => {
+  const host = (req.headers.host || '').replace(/:\d+$/, '');
+  if (['localhost', '127.0.0.1', '[::1]'].includes(host)) return next();
+  res.status(403).send('Forbidden');
+});
+app.use(express.json({ limit: '2mb' }));
+mountMcp(app);
+app.use('/media', express.static(MEDIA_DIR));
+
+app.get('/api/meta', (_req, res) => {
+  const v = providerStatus();
+  res.json({ app: 'chithram', styles: STYLES, claude: Boolean(currentWriter()), writer: writerLabel(currentWriter()), heygen: v.heygen, sarvam: v.sarvam, elevenlabs: v.elevenlabs, localVoices: v.local });
+});
+
+// ---- first-run setup: downloads the video engine, voices and caption models ----
+app.get('/api/setup', (_req, res) => res.json(setupStatus()));
+app.post('/api/setup/:id/install', (req, res) => {
+  try {
+    installComponent(req.params.id);
+    res.json(setupStatus());
+  } catch (e) {
+    res.status((e as { status?: number }).status ?? 500).json({ error: (e as Error).message });
+  }
+});
+
+// ---- dashboard settings (API keys). Keys go in, never come back out. ----
+const SECRETS: SecretName[] = ['heygen', 'sarvam', 'elevenlabs', 'anthropic', 'openai', 'google', 'openrouter', 'groq', 'deepseek'];
+const TESTS: Record<SecretName, () => Promise<unknown>> = {
+  heygen: testHeygenKey,
+  sarvam: testSarvamKey,
+  elevenlabs: testElevenKey,
+  anthropic: testAnthropicKey,
+  openai: () => listModels('openai'),
+  google: () => listModels('google'),
+  openrouter: () => listModels('openrouter'),
+  groq: () => listModels('groq'),
+  deepseek: () => listModels('deepseek'),
+};
+
+// ---- AI script writer: pick a provider (signed-in app, API key or local model) ----
+const aiErr = (res: express.Response, e: unknown) => res.status((e as { status?: number }).status ?? 500).json({ ok: false, error: ((e as Error).message || 'Failed').slice(0, 400) });
+app.get('/api/ai', async (req, res) => res.json(await providersView(req.query.fresh === '1')));
+app.put('/api/ai/writer', (req, res) => {
+  try {
+    setWriter(req.body?.provider ? { provider: String(req.body.provider), model: req.body.model } : null);
+    res.json({ ok: true, writer: writerLabel(currentWriter()) });
+  } catch (e) {
+    aiErr(res, e);
+  }
+});
+app.get('/api/ai/:id/models', async (req, res) => {
+  try {
+    res.json({ models: await listModels(req.params.id) });
+  } catch (e) {
+    aiErr(res, e);
+  }
+});
+app.post('/api/ai/:id/test', async (req, res) => {
+  try {
+    res.json(await testProvider(req.params.id));
+  } catch (e) {
+    aiErr(res, e);
+  }
+});
+app.get('/api/settings', (_req, res) => {
+  res.json(Object.fromEntries(SECRETS.map((n) => [n, secretStatus(n)])));
+});
+
+app.put('/api/settings/keys/:name', (req, res) => {
+  const name = req.params.name as SecretName;
+  if (!SECRETS.includes(name)) return res.status(404).json({ error: 'unknown key' });
+  const value = typeof req.body?.value === 'string' ? req.body.value.trim() : '';
+  if (value && (value.length < 10 || value.length > 400 || /\s/.test(value))) return res.status(400).json({ error: 'That does not look like an API key.' });
+  setSecret(name, value || null);
+  if (['heygen', 'sarvam', 'elevenlabs'].includes(name)) clearVoiceCache();
+  res.json(secretStatus(name));
+});
+
+app.post('/api/settings/keys/:name/test', async (req, res) => {
+  const name = req.params.name as SecretName;
+  if (!SECRETS.includes(name)) return res.status(404).json({ error: 'unknown key' });
+  if (!getSecret(name)) return res.status(400).json({ ok: false, error: 'No key saved yet.' });
+  try {
+    await TESTS[name]();
+    res.json({ ok: true });
+  } catch (err) {
+    const e = err as { status?: number; message?: string };
+    const msg = (e.status === 401 || e.status === 403) && !['heygen', 'sarvam', 'elevenlabs'].includes(name) ? 'The provider rejected this key.' : (e.message ?? 'Test failed').slice(0, 200);
+    res.json({ ok: false, error: msg });
+  }
+});
+
+// Voice library: local voices, the studio's own HeyGen voices, and HeyGen's public library.
+app.get('/api/voices', async (req, res) => {
+  const q = req.query as Record<string, string | undefined>;
+  const all: VoiceCollection[] = ['local', 'studio', 'public', 'sarvam', 'eleven', 'eleven-library'];
+  const collection = all.includes(q.collection as VoiceCollection) ? (q.collection as VoiceCollection) : 'local';
+  try {
+    res.json(await listVoiceLibrary({ collection, query: q.query, language: q.language, gender: q.gender, cursor: q.cursor }));
+  } catch (err) {
+    const e = err as VoiceError;
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+});
+
+app.get('/api/voices/local/preview', async (req, res) => {
+  try {
+    res.sendFile(await localPreview(String(req.query.id || ''), path.join(DATA_DIR, 'voice-previews')));
+  } catch {
+    res.status(404).end();
+  }
+});
+
+// Sample clips for Sarvam speakers (Sarvam has no preview URLs). Made once with the user's key, then cached.
+app.get('/api/voices/sarvam/preview', async (req, res) => {
+  try {
+    res.sendFile(await sarvamPreview(String(req.query.speaker || ''), String(req.query.lang || 'en-IN'), path.join(DATA_DIR, 'voice-previews')));
+  } catch (err) {
+    const e = err as VoiceError;
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+});
+
+function normalizeAvatar(v: unknown): AvatarRef | null {
+  const o = v as Partial<AvatarRef> | null;
+  if (!o || typeof o.id !== 'string' || !o.id.trim()) return null;
+  return { id: o.id.slice(0, 120), name: String(o.name || 'HeyGen avatar').slice(0, 80), preview: typeof o.preview === 'string' ? o.preview.slice(0, 1000) : undefined };
+}
+
+app.get('/api/avatars', async (req, res) => {
+  if (!providerStatus().heygen) return res.status(503).json({ error: 'Add your HeyGen API key in Settings to use avatars.' });
+  try {
+    res.json(await listAvatars(req.query.ownership === 'private' ? 'private' : 'public', typeof req.query.cursor === 'string' ? req.query.cursor : undefined));
+  } catch (e) {
+    res.status(502).json({ error: (e as Error).message });
+  }
+});
+
+app.get('/api/projects', (_req, res) => {
+  res.json([...projects.values()].sort((a, b) => b.createdAt - a.createdAt));
+});
+
+app.get('/api/projects/:id', (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  res.json({ ...p, queuePosition: queue.indexOf(p.id) + 1, file: p.status === 'done' ? path.join(MEDIA_DIR, p.id, 'video.mp4') : undefined });
+});
+
+/** Everything an AI app needs to write a script for one style. */
+app.get('/api/guide/:style', (req, res) => {
+  const s = STYLES.find((x) => x.id === req.params.style);
+  if (!s) return res.status(404).json({ error: `unknown style. Use one of: ${STYLES.map((x) => x.id).join(', ')}` });
+  const example = templateScript({ style: s.id, topic: 'how rainbows form', audience: 'beginners', language: 'English', length: 40 });
+  res.json({ style: s.id, name: s.name, defaultFormat: s.format, rules: styleRules(s.id), fields: STYLE_FIELDS[s.id], exampleScript: example });
+});
+
+app.post('/api/projects', async (req, res) => {
+  const b = req.body ?? {};
+  const style = STYLES.find((s) => s.id === b.style)?.id;
+  if (!style) return res.status(400).json({ error: `unknown style. Use one of: ${STYLES.map((s) => s.id).join(', ')}` });
+  if (!b.topic && b.script?.title) b.topic = b.script.title;
+  if (!String(b.topic ?? '').trim()) return res.status(400).json({ error: 'topic is required' });
+  const base = {
+    style,
+    topic: String(b.topic).slice(0, 300),
+    audience: String(b.audience || 'beginners').slice(0, 120),
+    language: String(b.language || 'English').slice(0, 40),
+    length: Math.max(20, Math.min(300, Number(b.length) || 60)),
+  };
+  let script: Script;
+  let source: Project['scriptSource'];
+  let by: string | undefined;
+  if (b.script) {
+    try {
+      script = parseScript(b.script, base.topic);
+      source = 'ai';
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+  } else ({ script, source, by } = await writeScript(base));
+  const p: Project = {
+    id: randomUUID().slice(0, 8),
+    createdAt: Date.now(),
+    ...base,
+    format: b.format === '9:16' || b.format === '16:9' ? b.format : STYLES.find((s) => s.id === style)!.format,
+    look: b.look === 'sketch' ? 'sketch' : 'paint',
+    captions: CAPTION_STYLES.some((c) => c.id === b.captions) ? b.captions : 'classic',
+    voice: normalizeVoice(b.voice),
+    avatar: style === 'ugc' ? normalizeAvatar(b.avatar) : null,
+    script,
+    scriptSource: source,
+    scriptBy: by,
+    status: 'draft',
+    progress: 0,
+  };
+  projects.set(p.id, p);
+  save();
+  res.json(p);
+});
+
+app.patch('/api/projects/:id', (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) return res.status(409).json({ error: 'busy rendering' });
+  const b = req.body ?? {};
+  if (b.script) {
+    try {
+      p.script = parseScript(b.script, p.script.title);
+    } catch (e) {
+      return res.status(400).json({ error: (e as Error).message });
+    }
+    if (p.sceneMedia) p.sceneMedia = p.sceneMedia.slice(0, p.script.scenes.length);
+  }
+  if (b.voice !== undefined) p.voice = normalizeVoice(b.voice);
+  if (b.format) p.format = b.format === '9:16' ? '9:16' : '16:9';
+  if (b.look) p.look = b.look === 'sketch' ? 'sketch' : 'paint';
+  if (CAPTION_STYLES.some((c) => c.id === b.captions)) p.captions = b.captions;
+  if (b.avatar !== undefined) p.avatar = p.style === 'ugc' ? normalizeAvatar(b.avatar) : null;
+  save();
+  res.json(p);
+});
+
+app.post('/api/projects/:id/render', (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) return res.json(p);
+  const NAMES = { heygen: 'HeyGen', sarvam: 'Sarvam', elevenlabs: 'ElevenLabs' } as const;
+  const needsVoice = p.script.scenes.some((_, i) => !p.sceneMedia?.[i]?.audio && !p.sceneMedia?.[i]?.video);
+  if (needsVoice && p.voice.provider !== 'local' && !providerStatus()[p.voice.provider])
+    return res.status(503).json({ error: `This project uses a ${NAMES[p.voice.provider]} voice. Add your ${NAMES[p.voice.provider]} API key in Settings, or pick a basic voice.` });
+  if (p.avatar && !providerStatus().heygen && p.script.scenes.some((_, i) => !p.sceneMedia?.[i]?.video)) return res.status(503).json({ error: 'This reel uses a HeyGen avatar. Add your HeyGen API key in Settings, or switch the presenter to the illustrated creator.' });
+  Object.assign(p, { status: 'queued', progress: 0, message: 'Waiting in queue', videoUrl: undefined, thumbUrl: undefined });
+  queue.push(p.id);
+  save();
+  pump();
+  res.json(p);
+});
+
+/** Attach audio or an avatar clip that the user's AI app made elsewhere (e.g. with the HeyGen connector). */
+app.post('/api/projects/:id/media', async (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) return res.status(409).json({ error: 'busy rendering' });
+  const b = req.body ?? {};
+  const i = Number(b.scene);
+  if (!Number.isInteger(i) || i < 0 || i >= p.script.scenes.length) return res.status(400).json({ error: `scene must be 0-${p.script.scenes.length - 1}` });
+  p.sceneMedia ??= [];
+  while (p.sceneMedia.length < p.script.scenes.length) p.sceneMedia.push(null);
+  try {
+    if (b.clear) p.sceneMedia[i] = null;
+    else {
+      const m = { ...(p.sceneMedia[i] ?? {}) };
+      const dir = path.join(MEDIA_DIR, p.id);
+      if (b.audioUrl || b.audioPath) m.audio = await importMedia({ url: b.audioUrl, file: b.audioPath }, 'audio', dir, `import_${i}_audio`);
+      if (b.videoUrl || b.videoPath) {
+        if (p.style !== 'ugc') throw new Error('Video clips can only be attached to UGC Reel scenes.');
+        m.video = await importMedia({ url: b.videoUrl, file: b.videoPath }, 'video', dir, `import_${i}_video`);
+      }
+      if (Array.isArray(b.words))
+        m.words = b.words
+          .filter((w: { text?: unknown; start?: unknown; end?: unknown }) => typeof w?.text === 'string' && Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)))
+          .slice(0, 2000)
+          .map((w: { text: string; start: number; end: number }) => ({ text: w.text.slice(0, 60), start: Number(w.start), end: Number(w.end) }));
+      if (!m.audio && !m.video) throw new Error('Give audioUrl/audioPath or videoUrl/videoPath.');
+      p.sceneMedia[i] = m;
+    }
+  } catch (e) {
+    return res.status(400).json({ error: (e as Error).message });
+  }
+  save();
+  res.json({ scene: i, media: p.sceneMedia[i] });
+});
+
+// ---- connect an AI app (MCP) ----
+app.get('/api/mcp', (_req, res) => {
+  const clients = Object.entries(MCP_CLIENTS).map(([id, c]) => {
+    const files = c.files();
+    const added = files.some((f) => {
+      try {
+        return /chithram/.test(fs.readFileSync(f, 'utf8'));
+      } catch {
+        return false;
+      }
+    });
+    return { id, name: c.name, files, added, appFound: files.some((f) => fs.existsSync(path.dirname(f))) };
+  });
+  res.json({ httpUrl: `http://127.0.0.1:${PORT}/mcp`, stdio: mcpLaunch(), claudeDesktopFiles: claudeDesktopConfigFiles(), clients });
+});
+app.post('/api/mcp/clients/:id', (req, res) => {
+  try {
+    res.json({ ok: true, ...installMcpClient(req.params.id) });
+  } catch (e) {
+    res.status((e as { status?: number }).status ?? 500).json({ error: (e as Error).message });
+  }
+});
+app.post('/api/mcp/claude-desktop', (_req, res) => {
+  try {
+    res.json({ ok: true, files: installClaudeDesktop() });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.delete('/api/projects/:id', (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['voicing', 'rendering'].includes(p.status)) return res.status(409).json({ error: 'busy rendering' });
+  projects.delete(p.id);
+  const qi = queue.indexOf(p.id);
+  if (qi >= 0) queue.splice(qi, 1);
+  fs.rmSync(path.join(MEDIA_DIR, p.id), { recursive: true, force: true });
+  save();
+  res.json({ ok: true });
+});
+
+// Production: serve the built web app.
+const dist = path.join(APP_ROOT, 'dist');
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get(/^(?!\/api|\/media).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
+
+/** Start the local API (127.0.0.1 only). */
+export function startServer(port = PORT): Promise<http.Server> {
+  // Installed app: work from the data folder, so downloads (Remotion's Chrome lands in ./.remotion)
+  // go to one per-user place that survives updates, whoever launched us (window or MCP bridge).
+  if (process.env.CHITHRAM_DATA_DIR) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    process.chdir(DATA_DIR);
+  }
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, '127.0.0.1', () => {
+      console.log(`Chithram on http://127.0.0.1:${port}`);
+      resolve(server);
+    });
+    server.on('error', reject);
+  });
+}
+
+export type { StyleId };
