@@ -19,7 +19,7 @@
     "dist": "npm run build && electron-builder --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "pack:win": "npm run build && electron-builder --win --dir --publish never",
-    "icon": "electron tools/make-icon.mjs",
+    "icon": "node tools/make-icon.mjs",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
@@ -59,9 +59,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Nexa-Rupa/chithram.git"
+    "url": "https://github.com/Nexa-Rupa/Chithram.git"
   },
-  "homepage": "https://github.com/Nexa-Rupa/chithram",
+  "homepage": "https://github.com/Nexa-Rupa/Chithram",
   "author": "Chithram contributors",
   "main": "dist-electron/main.mjs",
   "build": {

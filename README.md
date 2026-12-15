@@ -1,33 +1,63 @@
-# Chithram: free AI video studio for your computer
+<p align="center">
+  <a href="https://nexa-rupa.github.io/Chithram/"><img src="docs/assets/banner.png" alt="Chithram" width="100%" /></a>
+</p>
 
-Chithram turns a topic or a script into a finished MP4 on your own computer. There are 11 styles: whiteboard lectures, cartoons, motion tutorials, paper collage, vintage 2D, stickman stories, stats shorts, data charts, 3D stories, UGC reels and regional news reels. Each video has narration, captions and a thumbnail.
+<p align="center">
+  <b>Your AI writes it. Chithram films it.</b><br />
+  A free, open-source AI video studio that runs on your own PC.
+</p>
 
-It is a Windows desktop app (macOS and Linux are planned). It is free and open source (MIT). Nothing is uploaded: rendering happens on your machine.
+<p align="center">
+  <a href="https://github.com/Nexa-Rupa/Chithram/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-7B2FF7?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://nexa-rupa.github.io/Chithram/"><img alt="Website" src="https://img.shields.io/badge/Website-samples-FF7A2F?style=for-the-badge" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-FFC233?style=for-the-badge" /></a>
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-B14BF4?style=for-the-badge" />
+</p>
 
-**Use it from your AI.** Chithram is an MCP server, so Claude Desktop, Claude Code, Codex, Antigravity, Cursor, OpenCode, VS Code or any MCP app can use it. Your AI writes the script and Chithram makes the video. You don't need an API key in Chithram for that.
+---
+
+Chithram turns a topic or a script into a finished MP4 on your computer, with a natural voice, word-by-word captions and motion graphics. Ask **Claude, Codex, Antigravity, Cursor, OpenCode** or any MCP app for a video: your AI writes the script with your own plan, and Chithram voices, captions and renders it. Nothing is uploaded, and there is no subscription.
+
+**[▶ Watch the sample videos on the website](https://nexa-rupa.github.io/Chithram/#samples)**
+
+## 11 styles
+
+| | | |
+|---|---|---|
+| <img src="docs/assets/styles/style-whiteboard.png" width="260" /><br /><b>Whiteboard Lecture</b><br />Teacher-style board with circles and highlights | <img src="docs/assets/styles/style-cartoon.png" width="260" /><br /><b>Cartoon Short</b><br />Meera, Arjun and Bot act out the idea | <img src="docs/assets/styles/style-tutorial.png" width="260" /><br /><b>Motion Tutorial</b><br />Course slides with real code typed on screen |
+| <img src="docs/assets/styles/style-collage.png" width="260" /><br /><b>Paper Collage</b><br />Cut-out paper and slamming headlines | <img src="docs/assets/styles/style-vintage.png" width="260" /><br /><b>Vintage 2D</b><br />1930s ink, grain and title cards | <img src="docs/assets/styles/style-stickman.png" width="260" /><br /><b>Stickman Story</b><br />Stick figures on notebook paper |
+| <img src="docs/assets/styles/style-stats.png" width="260" /><br /><b>Stats &amp; Top-10</b><br />Bold cards, count-ups and ranked lists | <img src="docs/assets/styles/style-story3d.png" width="260" /><br /><b>3D Story</b><br />Blocky 3D world, moving camera | <img src="docs/assets/styles/style-charts.png" width="260" /><br /><b>Data &amp; Charts</b><br />Bar, line, donut and timeline charts |
+| <img src="docs/assets/styles/style-ugc.png" width="260" /><br /><b>UGC Reel</b><br />A creator talks to camera, with stickers | <img src="docs/assets/styles/style-news.png" width="260" /><br /><b>Regional News Reel</b><br />Breaking headlines in Indian languages | |
+
+## How it works
+
+1. **Install** the Windows app and click **Install recommended** in Setup (one-time downloads, about 350 MB).
+2. **Connect your AI** in **Settings → Connect your AI** (one click for most apps).
+3. **Ask** your AI: *“Use Chithram to make a 45-second stats short about how much water a cow drinks, in Telugu.”*
+4. **Get the MP4.** Chithram voices, captions and renders it on your PC, then shows it in the app.
 
 ## Install
 
-Download `Chithram-Setup-x.y.z-win-x64.exe` from the [Releases page](https://github.com/Nexa-Rupa/chithram/releases) and run it (Windows 10/11). It installs for your user only. The builds are not code-signed yet, so Windows SmartScreen may warn: choose **More info → Run anyway**.
+Download `Chithram-Setup-x.y.z-win-x64.exe` from **[Releases](https://github.com/Nexa-Rupa/Chithram/releases/latest)** and run it (Windows 10 or 11). It installs for your user only. The builds aren't code-signed yet, so if Windows SmartScreen warns you, choose **More info → Run anyway**.
 
-macOS and Linux builds are planned. The code already supports them (`say` and `espeak-ng` basic voices, electron-builder targets), but they are not released or tested yet.
+### First run: Setup
 
-### First run: setup
-
-On first launch Chithram opens **Setup**, which lists the free parts it downloads once, with their sizes, and installs them in one click (**Install recommended**):
+On first launch, Chithram opens **Setup**, which lists the free parts it downloads once:
 
 | Part | Size | Needed for |
 |---|---|---|
 | Video engine (Remotion's Chrome Headless Shell) | about 110 MB | every video (required) |
 | Natural English voices (Kokoro) | about 90 MB | the free natural voices |
 | Caption timing, English (whisper.cpp) | about 150 MB | exact word-by-word captions |
-| Caption timing, other languages | about 150 MB | captions for Hindi, Telugu, Tamil and other languages (optional) |
+| Caption timing, other languages | about 150 MB | Hindi, Telugu, Tamil and more (optional) |
 
-Remotion's renderer, FFmpeg and the Windows voices are already in the installer. If you skip setup, each part downloads automatically the first time a video needs it. You can open Setup again anytime from **Settings → This computer**.
+Remotion's renderer, FFmpeg and the Windows voices come with the installer. If you skip Setup, each part downloads the first time a video needs it. Reopen Setup from **Settings → This computer**.
+
+macOS and Linux are planned. The code already supports them, but those builds aren't released or tested yet.
 
 ## Connect your AI (MCP)
 
-Open **Settings → Connect your AI** in the app. It has one-click **Add** buttons for these apps, each keeping a backup of the file it changes:
+**Settings → Connect your AI** has a one-click **Add** button for each of these. It keeps a backup of the file it changes.
 
 | App | File Chithram adds itself to |
 |---|---|
@@ -37,7 +67,10 @@ Open **Settings → Connect your AI** in the app. It has one-click **Add** butto
 | Antigravity (IDE and `agy` CLI) | `~/.gemini/config/mcp_config.json` |
 | OpenCode | `~/.config/opencode/opencode.json` |
 
-For Claude Code, VS Code (Copilot) and other apps, it shows a command or snippet to copy. Manual setup:
+For Claude Code, VS Code (Copilot) and other apps, it shows a command or snippet to copy. The exact paths for your computer are shown in Settings.
+
+<details>
+<summary>Manual setup</summary>
 
 **Claude Code**
 
@@ -45,13 +78,13 @@ For Claude Code, VS Code (Copilot) and other apps, it shows a command or snippet
 claude mcp add chithram --scope user -e ELECTRON_RUN_AS_NODE=1 -- "<path to Chithram.exe>" "<install folder>/resources/app/dist-electron/mcp.mjs"
 ```
 
-**Claude Desktop, Cursor and other apps** (`claude_desktop_config.json`, `~/.cursor/mcp.json`, ...)
+**Any MCP app** (`claude_desktop_config.json`, `~/.cursor/mcp.json`, ...)
 
 ```json
 {
   "mcpServers": {
     "chithram": {
-      "command": "<path to the Chithram executable>",
+      "command": "<path to Chithram.exe>",
       "args": ["<install folder>/resources/app/dist-electron/mcp.mjs"],
       "env": { "ELECTRON_RUN_AS_NODE": "1" }
     }
@@ -59,98 +92,78 @@ claude mcp add chithram --scope user -e ELECTRON_RUN_AS_NODE=1 -- "<path to Chit
 }
 ```
 
-Settings shows the exact paths for your computer. Apps that connect by URL can use `http://127.0.0.1:4400/mcp` while Chithram is open.
+Apps that connect by URL can use `http://127.0.0.1:4400/mcp` while Chithram is open. If the Chithram window is open, the MCP server uses it, so new videos appear there right away. Otherwise it starts Chithram in the background.
 
-If the Chithram window is open, the MCP server uses it, and new videos show up there right away. Otherwise it starts Chithram in the background by itself.
+</details>
 
 ### Tools your AI gets
 
 | Tool | What it does |
 |---|---|
-| `list_styles`, `get_style_guide` | Styles, plus the writing rules and an example script for each one |
-| `list_voices`, `list_avatars` | Basic voices on this computer; Sarvam, ElevenLabs and HeyGen voices and HeyGen avatars when keys are saved |
+| `list_styles`, `get_style_guide` | The styles, plus writing rules and an example script for each |
+| `list_voices`, `list_avatars` | Free voices on this PC, plus Sarvam, ElevenLabs and HeyGen voices and HeyGen avatars when keys are saved |
 | `create_video`, `update_video` | Make or change a project from the AI's own script |
 | `attach_scene_media` | Use audio or an avatar clip made elsewhere (a URL or a local file) for one scene |
-| `render_video`, `get_video`, `list_videos` | Render on this computer and get the MP4 path |
+| `render_video`, `get_video`, `list_videos` | Render on this PC and get the MP4 path |
 
-Try asking your AI: *"Use Chithram to make a 45-second stats short about how much water a cow drinks, in Telugu."*
-
-### HeyGen through your AI
-
-If your AI app has the **HeyGen connector**, Chithram doesn't need a HeyGen key. Your AI makes each scene's narration or avatar video with HeyGen, then passes the links to `attach_scene_media`. Chithram adds the captions, motion graphics and overlays, and renders the video. Credits are charged by HeyGen to your own account.
-
-## Keys (optional)
-
-In **Settings**, you can add keys for services you already use. Each service bills you directly, and Chithram never charges anything.
-
-- **Sarvam**: Indian voices (Bulbul) in 11 languages.
-- **ElevenLabs**: your own voices and the community library, with word-timed captions.
-- **HeyGen**: studio and library voices, plus avatars for UGC reels (avatar videos use HeyGen API credits). Not needed if your AI uses the HeyGen connector.
-
-Keys are encrypted (AES-256-GCM) and stored only in your Chithram data folder.
+**HeyGen through your AI:** if your AI app has the HeyGen connector, it can make each scene's narration or avatar clip with HeyGen and pass the links to `attach_scene_media`. Chithram adds captions and graphics and renders the video. You don't need a HeyGen key in Chithram; HeyGen bills its credits to your own account.
 
 ## AI script writer (optional)
 
-You only need this to make videos inside Chithram without an AI app. In **Settings → AI script writer**, choose one of these:
+You only need this to make videos inside Chithram without an AI app. In **Settings → AI script writer**, pick one:
 
-- **Use your plan:** an AI app that is already installed and signed in on this computer: **Codex** (ChatGPT plan), **Antigravity CLI** (Google account; it replaces Gemini CLI), **OpenCode** (any provider connected there, including free models), or **Grok Build** (formerly Cursor CLI). Chithram runs the app's own command line in an empty temporary folder. It never reads the app's sign-in tokens.
+- **Your plan:** an AI app already installed and signed in on this PC: **Codex** (ChatGPT plan), **Antigravity CLI** (Google account; it replaces Gemini CLI), **OpenCode** (including its free models) or **Grok Build** (formerly Cursor CLI). Chithram runs the app's own command line in an empty temporary folder and never reads its sign-in tokens.
 - **API key:** Claude, OpenAI, Google Gemini (has a free tier), OpenRouter, Groq or DeepSeek.
 - **Free on this PC:** Ollama or LM Studio.
 
-**Claude Pro or Max:** connect Claude Desktop or Claude Code over MCP instead. Anthropic doesn't allow other apps to use a Claude plan's login, so Chithram doesn't offer Claude Code as a script writer.
+**Claude Pro or Max:** connect Claude Desktop or Claude Code over MCP instead. Anthropic doesn't allow other apps to sign in with a Claude plan, so Chithram doesn't offer Claude Code as a script writer.
 
-Without a writer, Chithram starts from a basic English template that you edit.
+Without a writer, Chithram starts from a basic English template that you can edit.
 
-## Free voices and captions, no keys
+## Voices and captions
 
-- **Natural voices (Kokoro):** 16 natural English voices (US and UK) that run on your computer. The model (about 90 MB) downloads the first time you use one. They don't support Indian languages yet; use Sarvam for those.
-- **Basic Windows voices:** the voices built into Windows (SAPI).
-- **Exact caption timing (whisper.cpp):** if a voice doesn't give word timings (basic and natural voices, Sarvam, or audio your AI attached), Chithram listens to the audio on your computer and times every caption word. whisper.cpp and its model (about 150 MB) download on the first render. If you set `CHITHRAM_WHISPER=0`, captions use estimated timing instead.
+- **Free natural voices (Kokoro):** 16 English voices (US and UK) that run on your PC. They don't cover Indian languages yet.
+- **Windows voices:** the voices built into Windows.
+- **Exact captions (whisper.cpp):** when a voice gives no word timings, Chithram listens to the audio on your PC and times every caption word. Set `CHITHRAM_WHISPER=0` to use estimated timing instead.
+- **Optional keys:** **Sarvam** (Indian voices in 11 languages), **ElevenLabs** (your own and community voices) and **HeyGen** (voices, plus avatars for UGC reels). Each service bills you directly. Keys are encrypted (AES-256-GCM) and stored only on your PC.
 
-Your data folder (projects, videos and keys) is:
-
-`%APPDATA%\Chithram\data`
-
-In the app, use **Help → Open data folder**.
-
-Chithram only accepts connections from this computer (127.0.0.1, with a Host-header check).
+Your projects, videos and keys live in `%APPDATA%\Chithram\data` (**Help → Open data folder**). Chithram only accepts connections from your own computer.
 
 ## Licenses
 
 - **Chithram** is MIT licensed: see [LICENSE](LICENSE).
-- **Remotion**, the video engine Chithram uses, has its own license. It is free for individuals, non-profits and companies of up to 3 people. Larger companies need a Remotion company license: see [remotion.dev/license](https://www.remotion.dev/license). If you use Chithram at a company with 4 or more people, check this first.
-- **Kokoro** (model and `kokoro-js`): Apache-2.0. **whisper.cpp**: MIT.
-- **Voice and avatar services** follow their own terms.
+- **Remotion**, the video engine, has its own license. It's free for individuals, non-profits and companies of up to 3 people; larger companies need a [Remotion company license](https://www.remotion.dev/license).
+- **Kokoro** (model and `kokoro-js`) is Apache-2.0, and **whisper.cpp** is MIT.
+- Voice and avatar services follow their own terms.
 
 ## Develop
 
 ```
 npm install
-npm run dev          # web UI on http://localhost:5180, API on 127.0.0.1:4400 (no Electron)
+npm run dev          # web UI on http://localhost:5180, API on 127.0.0.1:4400
 npm run app:dev      # the desktop window, using your checkout
 npm run mcp          # the stdio MCP server, from source
 npm run typecheck
+npm run icon         # app and web icons from docs/assets/logo-mark.svg
 ```
 
-From a source checkout, the MCP command is: `node node_modules/tsx/dist/cli.mjs server/mcp-stdio.ts`. Settings shows the exact command.
+From a source checkout, the MCP command is `node node_modules/tsx/dist/cli.mjs server/mcp-stdio.ts`. Settings shows the exact command.
 
-Build installers with `npm run dist`. It builds for the current system. Pushing a `v*` tag makes GitHub Actions build the Windows installer and attach it to a draft release (`.github/workflows/release.yml`).
+To build the installer, run `npm run dist`. Pushing a `v*` tag makes GitHub Actions build the Windows installer and attach it to a draft release (`.github/workflows/release.yml`). The website is `docs/` (GitHub Pages: deploy from the `main` branch, `/docs` folder).
 
 | Part | Where |
 |---|---|
-| Desktop shell | `electron/main.ts`: starts the local server, then opens the window |
+| Desktop shell | `electron/main.ts` |
 | API, queue, MCP over HTTP | `server/index.ts`, `server/mcp.ts` |
 | MCP over stdio | `server/mcp-stdio.ts` (bundled to `dist-electron/mcp.mjs`) |
-| Script rules and checks | `server/script.ts` |
-| Voices, avatars, imported media | `server/voices.ts`, `server/tts.ts`, `server/kokoro.ts`, `server/avatars.ts`, `server/media.ts` |
-| Caption word timing | `server/whisper.ts` (whisper.cpp via `@remotion/install-whisper-cpp`) |
+| Setup downloads | `server/setup.ts` |
+| AI script writers | `server/ai.ts`, `server/script.ts` |
+| Voices, avatars, media | `server/voices.ts`, `server/tts.ts`, `server/kokoro.ts`, `server/avatars.ts`, `server/media.ts` |
+| Caption timing | `server/whisper.ts` |
 | Video engines (Remotion) | `render/`, one file per style |
 | Web UI | `web/` (Vite + React) |
+| Website | `docs/` |
 
-### Adding a style
+**Adding a style:** add its id to `StyleId`, `STYLES` and `STYLE_FIELDS` in `shared/types.ts`; write `render/<Style>.tsx` and register it in `render/Root.tsx`; then add its writing rules to `STYLE_RULES` in `server/script.ts`.
 
-1. Add an id to `StyleId`, `STYLES` and `STYLE_FIELDS` in `shared/types.ts`.
-2. Write `render/<Style>.tsx`, which takes `VideoProps`, and add it in `render/Root.tsx`.
-3. Add its writing rules to `STYLE_RULES` in `server/script.ts`. AI apps get them from `get_style_guide`.
-
-Note: `npm run dev` restarts the API whenever a server file changes, and that stops any render in progress.
+`npm run dev` restarts the API whenever a server file changes, which stops any render in progress.

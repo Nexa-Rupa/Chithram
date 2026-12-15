@@ -7,3 +7,4 @@ release
 build/remotion-bundle
 .claude
 *.chithram-backup
+.impeccable

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chithram: free AI video studio for your computer</title>
+    <meta name="description" content="Free, open-source AI video studio for Windows. Connect Claude, Codex, Antigravity or any MCP app; your AI writes the script, and Chithram voices, captions and renders videos on your PC." />
+    <meta name="theme-color" content="#06040b" />
+    <meta property="og:title" content="Chithram: free AI video studio" />
+    <meta property="og:description" content="Your AI writes it. Chithram films it. 11 styles, free natural voices, exact captions, all on your own PC." />
+    <meta property="og:image" content="https://nexa-rupa.github.io/Chithram/assets/banner.png" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo-mark.svg" />
+    <link rel="icon" type="image/png" href="assets/favicon-64.png" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script>document.documentElement.classList.add('js');</script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="bg" aria-hidden="true">
+      <div class="orb orb-a"></div>
+      <div class="orb orb-b"></div>
+      <div class="orb orb-c"></div>
+      <canvas id="stars"></canvas>
+      <div class="grain"></div>
+    </div>
+
+    <header class="nav" id="nav">
+      <a class="nav-brand" href="#top" aria-label="Chithram home">
+        <img src="assets/logo-mark.svg" alt="" width="34" height="34" />
+        <span>Chithram</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#styles">Styles</a>
+        <a href="#samples">Samples</a>
+        <a href="#ai">AI apps</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn ghost sm" href="https://github.com/Nexa-Rupa/Chithram" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
+        </a>
+        <a class="btn primary sm" href="https://github.com/Nexa-Rupa/Chithram/releases/latest">Download</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="hero" id="top">
+        <div class="hero-copy">
+          <p class="badge reveal"><span class="dot"></span> Free &amp; open source · Windows · MIT</p>
+          <h1 class="hero-title">
+            <span class="line"><span class="word">Your</span> <span class="word">AI</span> <span class="word">writes</span> <span class="word">it.</span></span>
+            <span class="line"><span class="word grad-text">Chithram</span> <span class="word grad-text">films</span> <span class="word grad-text">it.</span></span>
+          </h1>
+          <p class="hero-sub reveal">
+            A video studio that lives on your PC. Ask Claude, Codex, Antigravity or any MCP app for a video. Chithram adds a natural voice, word-perfect captions and motion graphics, then renders an MP4. No subscription, no upload.
+          </p>
+          <div class="hero-actions reveal">
+            <a class="btn primary lg magnetic" href="https://github.com/Nexa-Rupa/Chithram/releases/latest">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3V5.5Zm0 13 7.5 1.1v-7H3v5.9Zm8.4 1.2L21 21v-8.3h-9.6v7Zm0-15.4v7.2H21V3l-9.6 1.3Z"/></svg>
+              Download for Windows
+            </a>
+            <a class="btn ghost lg" href="#samples">Watch samples</a>
+          </div>
+          <ul class="hero-facts reveal" aria-label="Highlights">
+            <li><strong data-count="11">11</strong> video styles</li>
+            <li><strong data-count="16">16</strong> free natural voices</li>
+            <li><strong data-count="0" data-prefix="₹">₹0</strong> forever</li>
+          </ul>
+        </div>
+
+        <div class="studio" aria-label="How a video gets made: a prompt, then script, voice, captions and render">
+          <div class="studio-top">
+            <span></span><span></span><span></span>
+            <em>Claude Desktop → Chithram</em>
+          </div>
+          <div class="studio-body">
+            <div class="chat">
+              <div class="msg user"><span class="typed" data-text="Make a 30-second cartoon short about why the sky is blue, with Chithram."></span><i class="caret"></i></div>
+              <div class="msg ai">
+                <img src="assets/logo-mark.svg" alt="" width="20" height="20" />
+                <ol class="steps">
+                  <li data-step="0">Writing the script</li>
+                  <li data-step="1">Voicing with “Heart”</li>
+                  <li data-step="2">Timing every caption word</li>
+                  <li data-step="3">Rendering <b class="pct">0%</b></li>
+                </ol>
+              </div>
+            </div>
+            <div class="screen">
+              <video id="hero-video" muted playsinline loop preload="none" poster="samples/cartoon.jpg" data-src="samples/cartoon.mp4"></video>
+              <div class="screen-badge">video.mp4 · saved on this PC</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MARQUEE -->
+      <section class="marquee" aria-label="Works with">
+        <p>Works with the AI you already use</p>
+        <div class="marquee-track">
+          <div class="marquee-row">
+            <span>Claude Desktop</span><span>Claude Code</span><span>Codex</span><span>ChatGPT plan</span><span>Antigravity</span><span>Cursor</span><span>OpenCode</span><span>VS Code</span><span>Grok Build</span><span>OpenRouter</span><span>Gemini</span><span>Ollama</span><span>LM Studio</span><span>HeyGen connector</span>
+          </div>
+          <div class="marquee-row" aria-hidden="true">
+            <span>Claude Desktop</span><span>Claude Code</span><span>Codex</span><span>ChatGPT plan</span><span>Antigravity</span><span>Cursor</span><span>OpenCode</span><span>VS Code</span><span>Grok Build</span><span>OpenRouter</span><span>Gemini</span><span>Ollama</span><span>LM Studio</span><span>HeyGen connector</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section class="how" id="how">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2 class="split">From a sentence to an MP4 in four steps</h2>
+        </div>
+        <div class="how-grid">
+          <div class="how-rail" aria-hidden="true"><div class="how-fill"></div></div>
+          <ol class="how-steps">
+            <li class="how-step">
+              <span class="how-num">1</span>
+              <div>
+                <h3>Install and set up</h3>
+                <p>Download the installer and run it. On first launch, <b>Setup</b> downloads the free parts once, with one click.</p>
+                <div class="mini setup-mini">
+                  <div class="row"><span>Video engine</span><i style="--w:100%"></i><em>110 MB</em></div>
+                  <div class="row"><span>Natural voices</span><i style="--w:100%"></i><em>90 MB</em></div>
+                  <div class="row"><span>Caption timing</span><i style="--w:100%"></i><em>150 MB</em></div>
+                </div>
+              </div>
+            </li>
+            <li class="how-step">
+              <span class="how-num">2</span>
+              <div>
+                <h3>Connect your AI</h3>
+                <p>In <b>Settings → Connect your AI</b>, click <b>Add</b> for Claude Desktop, Cursor, Codex, Antigravity or OpenCode. Chithram becomes a tool your AI can use.</p>
+                <div class="mini connect-mini">
+                  <span class="chip on">Claude Desktop ✓</span><span class="chip">Codex</span><span class="chip">Antigravity</span><span class="chip">Cursor</span><span class="chip">OpenCode</span>
+                </div>
+              </div>
+            </li>
+            <li class="how-step">
+              <span class="how-num">3</span>
+              <div>
+                <h3>Ask for a video</h3>
+                <p>Just say what you want. Your AI writes the script with your own plan, picks a style and voice, and hands it to Chithram.</p>
+                <div class="mini prompt-mini"><span>“Make a 45-second stats short about how much water a cow drinks, in Telugu.”</span></div>
+              </div>
+            </li>
+            <li class="how-step">
+              <span class="how-num">4</span>
+              <div>
+                <h3>Chithram makes it</h3>
+                <p>Voice, word-by-word captions, motion graphics and music render on your computer. You get an MP4 in your folder and in the app, ready to post.</p>
+                <div class="mini render-mini">
+                  <div class="frames"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+                  <span>Rendering on this PC… <em>done</em></span>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- STYLES -->
+      <section class="styles" id="styles">
+        <div class="section-head">
+          <p class="eyebrow">11 styles</p>
+          <h2 class="split">One idea, eleven ways to tell it</h2>
+          <p class="lede">Hover a card to play it. Every clip below was made by Chithram with a free natural voice on an ordinary laptop.</p>
+        </div>
+        <div class="style-grid" id="style-grid"></div>
+      </section>
+
+      <!-- SAMPLES -->
+      <section class="samples" id="samples">
+        <div class="section-head">
+          <p class="eyebrow">Sample videos</p>
+          <h2 class="split">Watch what it makes</h2>
+        </div>
+        <div class="player">
+          <div class="player-stage">
+            <video id="player-video" controls playsinline preload="none"></video>
+          </div>
+          <div class="player-side">
+            <div class="player-filter" role="tablist" aria-label="Format">
+              <button type="button" class="on" data-filter="all">All</button>
+              <button type="button" data-filter="16:9">Landscape</button>
+              <button type="button" data-filter="9:16">Vertical</button>
+            </div>
+            <div class="player-info">
+              <p class="eyebrow" id="player-style">Style</p>
+              <h3 id="player-title">Title</h3>
+              <dl>
+                <div><dt>Voice</dt><dd id="player-voice"></dd></div>
+                <div><dt>Captions</dt><dd id="player-captions"></dd></div>
+                <div><dt>Format</dt><dd id="player-format"></dd></div>
+              </dl>
+              <p class="player-prompt" id="player-prompt"></p>
+            </div>
+            <ul class="player-list" id="player-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES -->
+      <section class="features" id="features">
+        <div class="section-head">
+          <p class="eyebrow">Everything in the box</p>
+          <h2 class="split">A whole studio, running on your PC</h2>
+        </div>
+        <div class="bento">
+          <article class="card c-voice tilt">
+            <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <h3>Free natural voices</h3>
+            <p>16 Kokoro voices (American and British) run right on your computer. No key, no cost. Or bring Sarvam (11 Indian languages), ElevenLabs or HeyGen.</p>
+          </article>
+          <article class="card c-captions tilt">
+            <p class="kara" aria-hidden="true"><span>every</span> <span>word</span> <span>lands</span> <span>on</span> <span>time</span></p>
+            <h3>Word-perfect captions</h3>
+            <p>whisper.cpp listens to the narration and times every caption word. Five caption looks, including karaoke.</p>
+          </article>
+          <article class="card c-private tilt">
+            <div class="lock" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="48" height="48"><rect x="9" y="21" width="30" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 21v-6a8 8 0 0 1 16 0v6" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+            </div>
+            <h3>Private by design</h3>
+            <p>Projects, videos and keys stay on your PC. Chithram only listens to your own computer.</p>
+          </article>
+          <article class="card c-charts tilt">
+            <div class="bars" aria-hidden="true"><i style="--h:40%"></i><i style="--h:65%"></i><i style="--h:50%"></i><i style="--h:85%"></i><i style="--h:100%"></i></div>
+            <h3>Animated charts</h3>
+            <p>Bar, line, donut, ranking, versus and timeline charts that build themselves from one line of text.</p>
+          </article>
+          <article class="card c-heygen tilt">
+            <h3>HeyGen avatars, through your AI</h3>
+            <p>If your AI app has the HeyGen connector, it makes the avatar clips and passes them to Chithram, which adds captions and graphics. No HeyGen key in Chithram.</p>
+          </article>
+          <article class="card c-lang tilt">
+            <div class="langs" aria-hidden="true"><span>English</span><span>हिन्दी</span><span>తెలుగు</span><span>தமிழ்</span><span>ಕನ್ನಡ</span><span>മലയാളം</span><span>বাংলা</span><span>मराठी</span></div>
+            <h3>Indian languages</h3>
+            <p>Scripts in any language your AI writes. Native voices with Sarvam, and captions timed in Hindi, Telugu, Tamil and more.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- AI APPS -->
+      <section class="ai" id="ai">
+        <div class="section-head">
+          <p class="eyebrow">Bring your own AI</p>
+          <h2 class="split">Use the plan you already pay for</h2>
+          <p class="lede">Chithram is an MCP server. Your AI writes, Chithram films. Prefer to stay inside Chithram? Pick a script writer in Settings instead.</p>
+        </div>
+        <div class="ai-cols">
+          <div class="ai-col">
+            <h3>Connect over MCP</h3>
+            <p class="muted">One click in Settings for each of these. A backup of the app's settings file is kept.</p>
+            <ul class="logos">
+              <li>Claude Desktop</li><li>Claude Code</li><li>Codex (ChatGPT plan)</li><li>Antigravity</li><li>Cursor</li><li>OpenCode</li><li>VS Code (Copilot)</li><li>Any MCP app</li>
+            </ul>
+          </div>
+          <div class="ai-col">
+            <h3>Or let Chithram write</h3>
+            <p class="muted">Optional script writer inside the app.</p>
+            <dl class="writer">
+              <div><dt>Your plan</dt><dd>Codex · Antigravity CLI · OpenCode · Grok Build</dd></div>
+              <div><dt>API key</dt><dd>Claude · OpenAI · Gemini · OpenRouter · Groq · DeepSeek</dd></div>
+              <div><dt>Free on your PC</dt><dd>Ollama · LM Studio</dd></div>
+            </dl>
+          </div>
+        </div>
+        <div class="code-card">
+          <div class="code-head"><span>Manual MCP config (any app)</span><button type="button" class="copy" data-copy="#mcp-json">Copy</button></div>
+<pre id="mcp-json"><code>{
+  "mcpServers": {
+    "chithram": {
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Chithram\\Chithram.exe",
+      "args": ["...\\resources\\app\\dist-electron\\mcp.mjs"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}</code></pre>
+          <p class="muted small">Settings → Connect your AI shows the exact paths for your computer.</p>
+        </div>
+      </section>
+
+      <!-- PROMPTS -->
+      <section class="prompts" id="prompts">
+        <div class="section-head">
+          <p class="eyebrow">Try these</p>
+          <h2 class="split">Things to ask your AI</h2>
+        </div>
+        <div class="prompt-grid" id="prompt-grid"></div>
+      </section>
+
+      <!-- INSTALL -->
+      <section class="install" id="install">
+        <div class="section-head">
+          <p class="eyebrow">Get started</p>
+          <h2 class="split">Up and running in five minutes</h2>
+        </div>
+        <ol class="install-list">
+          <li><b>Download</b> <code>Chithram-Setup-x.y.z-win-x64.exe</code> from <a href="https://github.com/Nexa-Rupa/Chithram/releases/latest">Releases</a> (Windows 10 or 11).</li>
+          <li><b>Run it.</b> It installs for your user only. Builds aren't code-signed yet, so if SmartScreen warns, choose <em>More info → Run anyway</em>.</li>
+          <li><b>Setup</b> opens on first launch. Click <em>Install recommended</em> (about 350 MB, one time only).</li>
+          <li><b>Settings → Connect your AI</b>, click <em>Add</em> for your AI app, then restart that app.</li>
+          <li><b>Ask</b> your AI: <em>“Use Chithram to make a 30-second whiteboard lesson about what an API is.”</em></li>
+        </ol>
+      </section>
+
+      <!-- FAQ -->
+      <section class="faq" id="faq">
+        <div class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 class="split">Good questions</h2>
+        </div>
+        <div class="faq-list">
+          <details><summary>Is it really free?</summary><p>Yes. Chithram is MIT-licensed open source, and it never charges you. The built-in voices and captions are free. If you add keys for services like HeyGen, Sarvam or ElevenLabs, those services bill you directly.</p></details>
+          <details><summary>Do I need an API key?</summary><p>No. When you use Chithram from Claude, Codex, Antigravity or another AI app, that app writes the script with your own plan. Keys are only for optional premium voices or the built-in script writer.</p></details>
+          <details><summary>Can I use my Claude Pro or Max plan?</summary><p>Yes, through Claude Desktop or Claude Code over MCP: Claude writes the script and calls Chithram. Anthropic doesn't allow other apps to sign in with a Claude plan, so Chithram doesn't offer that inside the app.</p></details>
+          <details><summary>Does anything get uploaded?</summary><p>No. Rendering, the free voices and caption timing all run on your computer. Text only goes to a service you chose, like your AI app or a voice provider whose key you added.</p></details>
+          <details><summary>Mac and Linux?</summary><p>Windows comes first. The code already supports macOS and Linux, and those builds are planned.</p></details>
+          <details><summary>Can my company use it?</summary><p>Chithram is MIT. It uses Remotion to render, which is free for individuals, non-profits and companies of up to 3 people. Larger companies need a <a href="https://www.remotion.dev/license" target="_blank" rel="noopener">Remotion company license</a>.</p></details>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="cta">
+        <img class="cta-mark" src="assets/logo-mark.svg" alt="" width="96" height="96" />
+        <h2 class="split">Make your first video today</h2>
+        <p class="lede">Free, private, and yours. Open source on GitHub.</p>
+        <div class="hero-actions">
+          <a class="btn primary lg magnetic" href="https://github.com/Nexa-Rupa/Chithram/releases/latest">Download for Windows</a>
+          <a class="btn ghost lg" href="https://github.com/Nexa-Rupa/Chithram" target="_blank" rel="noopener">Star on GitHub</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="foot-brand"><img src="assets/logo-mark.svg" alt="" width="24" height="24" /> Chithram</div>
+      <p>MIT License · Made by Nexa-Rupa and contributors · Renders with <a href="https://www.remotion.dev" target="_blank" rel="noopener">Remotion</a>, voices by <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro</a>, captions by <a href="https://github.com/ggml-org/whisper.cpp" target="_blank" rel="noopener">whisper.cpp</a></p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
+    <script src="main.js" defer></script>
+  </body>
+</html>

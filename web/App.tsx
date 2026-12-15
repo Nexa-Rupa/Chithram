@@ -89,8 +89,8 @@ export function App() {
     <div className="shell">
       <aside className="side">
         <a className="brand" href="#/">
-          <span className="brand-mark" aria-hidden />
-          <span>chithram</span>
+          <img className="brand-mark" src="/logo-mark.svg" alt="" />
+          <span>Chithram</span>
         </a>
         <nav>
           {nav.map((n) => (

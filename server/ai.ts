@@ -134,7 +134,7 @@ function compatHeaders(def: ProviderDef): Record<string, string> {
   const h: Record<string, string> = { 'content-type': 'application/json' };
   const k = def.key ? needKey(def) : '';
   if (k) h.authorization = `Bearer ${k}`;
-  if (def.id === 'openrouter') Object.assign(h, { 'X-Title': 'Chithram', 'HTTP-Referer': 'https://github.com/Nexa-Rupa/chithram' });
+  if (def.id === 'openrouter') Object.assign(h, { 'X-Title': 'Chithram', 'HTTP-Referer': 'https://github.com/Nexa-Rupa/Chithram' });
   return h;
 }
 

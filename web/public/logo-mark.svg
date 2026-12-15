@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Chithram">
+  <defs>
+    <linearGradient id="cr" x1="60" y1="80" x2="470" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7B2FF7"/>
+      <stop offset="0.35" stop-color="#B14BF4"/>
+      <stop offset="0.68" stop-color="#FF7A2F"/>
+      <stop offset="1" stop-color="#FFC233"/>
+    </linearGradient>
+    <linearGradient id="cb" x1="80" y1="470" x2="360" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B3CFF"/>
+      <stop offset="1" stop-color="#5B3CFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cp" x1="200" y1="200" x2="300" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD166"/>
+      <stop offset="1" stop-color="#FF7A18"/>
+    </linearGradient>
+  </defs>
+  <polygon points="104,100 104,412 420,256" fill="url(#cr)" stroke="url(#cr)" stroke-width="140" stroke-linejoin="round"/>
+  <polygon points="104,100 104,412 420,256" fill="url(#cb)" stroke="url(#cb)" stroke-width="140" stroke-linejoin="round" opacity=".75"/>
+  <polygon points="128,150 128,362 336,256" fill="#0B0716" stroke="#0B0716" stroke-width="70" stroke-linejoin="round"/>
+  <rect x="96" y="150" width="76" height="212" rx="20" fill="#15102A"/>
+  <rect x="111" y="172" width="46" height="40" rx="9" fill="#C9B8FF"/>
+  <rect x="111" y="236" width="46" height="40" rx="9" fill="#C9B8FF"/>
+  <rect x="111" y="300" width="46" height="40" rx="9" fill="#C9B8FF"/>
+  <polygon points="212,198 212,314 300,256" fill="url(#cp)" stroke="url(#cp)" stroke-width="26" stroke-linejoin="round"/>
+</svg>

@@ -8,8 +8,8 @@
   --line-2: #ddd5c7;
   --saffron: #ff8a3d;
   --rose: #e8487a;
-  --indigo: #4b3fd8;
-  --grad: linear-gradient(100deg, #ff8a3d 0%, #e8487a 50%, #4b3fd8 100%);
+  --indigo: #6a2ff0;
+  --grad: linear-gradient(100deg, #7b2ff7 0%, #b14bf4 35%, #ff7a2f 70%, #ffc233 100%);
   --r: 14px;
   --display: 'Fraunces', Georgia, serif;
   --sans: 'Manrope', system-ui, sans-serif;
@@ -22,9 +22,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 /* shell */
 .shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 28px; padding: 26px 18px; border-right: 1px solid var(--line); background: #fdfbf7; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; padding: 0 8px; }
-.brand-mark { width: 26px; height: 26px; border-radius: 8px; background: var(--grad); position: relative; }
-.brand-mark::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #fdfbf7; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: 'Outfit', var(--body, sans-serif); font-size: 25px; font-weight: 600; letter-spacing: -0.01em; padding: 0 8px; }
+.brand-mark { width: 30px; height: 30px; display: block; filter: drop-shadow(0 4px 10px rgba(123, 47, 247, 0.35)); }
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 .side nav a { padding: 9px 12px; border-radius: 10px; color: var(--ink-2); font-weight: 600; }
 .side nav a:hover { background: #f3eee5; color: var(--ink); }
