@@ -1,7 +1,8 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Sequence, interpolate, useCurrentFrame } from 'remotion';
 import { FPS, type RenderScene, type VideoProps } from '../shared/types.ts';
-import { TITLE_FRAMES } from './common.tsx';
+import { titleFrames } from './common.tsx';
+import { Enter } from './fx.tsx';
 
 /** Indian-script fallbacks, so Telugu/Hindi/Tamil text renders in every style. */
 export const INDIC = `'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil'`;
@@ -11,16 +12,19 @@ export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as 
 
 /** Title card, then every scene in order with its narration audio. */
 export const SceneTrack: React.FC<{ p: VideoProps; title: React.ReactNode; bg: string; render: (s: RenderScene, i: number) => React.ReactNode }> = ({ p, title, bg, render }) => {
-  let at = TITLE_FRAMES;
+  const T = titleFrames(p.style);
+  let at = T;
   return (
-    <AbsoluteFill style={{ background: bg }}>
-      <Sequence durationInFrames={TITLE_FRAMES}>{title}</Sequence>
+    <AbsoluteFill style={{ background: p.transparent ? undefined : bg }}>
+      {T > 0 && <Sequence durationInFrames={T}>{title}</Sequence>}
       {p.scenes.map((s, i) => {
         const from = at;
         at += s.durationInFrames;
         return (
           <Sequence key={i} from={from} durationInFrames={s.durationInFrames}>
-            {render(s, i)}
+            <Enter kind={p.transition} index={T > 0 ? i + 1 : i} sfx={p.sfx}>
+              {render(s, i)}
+            </Enter>
             {s.audioUrl && <Audio src={s.audioUrl} />}
           </Sequence>
         );

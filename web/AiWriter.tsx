@@ -79,9 +79,24 @@ export function AiWriter({ onChange }: { onChange: () => void }) {
     }
   }
 
+  async function terminal(action: 'login' | 'update') {
+    try {
+      const r = await api.aiTerminal(pick, action);
+      setResult({ ok: true, text: `A terminal window opened running "${r.command}". Finish there (sign in in the browser if it asks), close it, then press Test.` });
+    } catch (e) {
+      setResult({ ok: false, text: (e as Error).message });
+    }
+  }
+
   async function use() {
     setBusy('save');
     try {
+      // a CLI must answer before it becomes the writer, so scripts never fall back silently
+      if (def?.kind === 'cli') {
+        setBusy('test');
+        await api.aiTest(pick);
+        setBusy('save');
+      }
       await api.aiWriter(pick, model);
       await load();
       onChange();
@@ -102,6 +117,10 @@ export function AiWriter({ onChange }: { onChange: () => void }) {
     setBusy('');
   }
 
+  const failed = result && !result.ok ? result.text : '';
+  const needsUpdate = /update|latest version|upgrade/i.test(failed);
+  const needsLogin = /sign(ed)? in|log ?in|auth/i.test(failed);
+  const npmTool = !!def?.install?.startsWith('npm install -g');
   const active = view?.writer;
   const ready = def ? (def.kind === 'cli' ? def.installed : def.group === 'local' ? true : def.hasKey) : false;
   const isActive = active?.provider === pick && (active.model || '') === (model || '');
@@ -144,13 +163,27 @@ export function AiWriter({ onChange }: { onChange: () => void }) {
 
           {def.kind === 'cli' && !def.installed && (
             <div className="notice small" style={{ margin: 0 }}>
-              Not found on this computer. Install it{def.install?.startsWith('npm') ? <> with <code>{def.install}</code></> : <>: {def.install}</>}, then sign in with <code>{def.login}</code> and press Check again.
+              Not found on this computer. {npmTool ? <>Press Install (it runs <code>{def.install}</code> in a terminal window)</> : <>Install it: {def.install}</>}, then sign in and press Check again.
             </div>
           )}
           {def.kind === 'cli' && def.installed && (
             <p className="muted small" style={{ margin: 0 }}>
-              Installed. If it isn't signed in yet, open a terminal and run <code>{def.login}</code> once. Chithram runs it in an empty folder, so it can't see your files.
+              Installed. Press Test. If it isn't signed in yet, press Sign in and finish in the window that opens. Chithram runs it in an empty folder, so it can't see your files.
             </p>
+          )}
+          {def.kind === 'cli' && (def.installed || npmTool) && (
+            <div className="key-row" style={{ marginTop: 0 }}>
+              {def.installed && (
+                <button type="button" className={`btn ${needsLogin ? 'primary' : 'ghost'} sm`} onClick={() => terminal('login')}>
+                  Sign in
+                </button>
+              )}
+              {npmTool && (
+                <button type="button" className={`btn ${needsUpdate || !def.installed ? 'primary' : 'ghost'} sm`} onClick={() => terminal('update')}>
+                  {def.installed ? 'Update' : 'Install'}
+                </button>
+              )}
+            </div>
           )}
 
           {def.key && (
@@ -176,14 +209,14 @@ export function AiWriter({ onChange }: { onChange: () => void }) {
           )}
           {def.kind === 'cli' && (
             <div className="key-form">
-              <input placeholder="Model (optional, the app's default if empty)" value={model} onChange={(e) => setModel(e.target.value)} />
+              <input placeholder={def.id === 'opencode' ? 'Model (empty = fast free DeepSeek Flash)' : "Model (optional, the app's default if empty)"} value={model} onChange={(e) => setModel(e.target.value)} />
             </div>
           )}
 
           <div className="key-row">
             {def.kind === 'cli' ? (
               <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => (def.installed ? test() : load(true))}>
-                {busy === 'test' ? 'Asking…' : def.installed ? 'Test' : 'Check again'}
+                {busy === 'test' ? 'Asking… (up to a minute)' : def.installed ? 'Test' : 'Check again'}
               </button>
             ) : (
               <button type="button" className="btn ghost sm" disabled={!!busy || !ready} onClick={() => refreshModels()}>

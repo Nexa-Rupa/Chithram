@@ -7,7 +7,7 @@
     <meta name="description" content="Free, open-source AI video studio for Windows. Connect Claude, Codex, Antigravity or any MCP app; your AI writes the script, and Chithram voices, captions and renders videos on your PC." />
     <meta name="theme-color" content="#06040b" />
     <meta property="og:title" content="Chithram: free AI video studio" />
-    <meta property="og:description" content="Your AI writes it. Chithram films it. 11 styles, free natural voices, exact captions, all on your own PC." />
+    <meta property="og:description" content="Your AI writes it. Chithram films it. 17 styles, free natural voices, exact captions, all on your own PC." />
     <meta property="og:image" content="https://nexa-rupa.github.io/Chithram/assets/banner.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -71,7 +71,7 @@
             <a class="btn ghost lg" href="#samples">Watch samples</a>
           </div>
           <ul class="hero-facts reveal" aria-label="Highlights">
-            <li><strong data-count="11">11</strong> video styles</li>
+            <li><strong data-count="17">17</strong> video styles</li>
             <li><strong data-count="16">16</strong> free natural voices</li>
             <li><strong data-count="0" data-prefix="₹">₹0</strong> forever</li>
           </ul>
@@ -173,8 +173,8 @@
       <!-- STYLES -->
       <section class="styles" id="styles">
         <div class="section-head">
-          <p class="eyebrow">11 styles</p>
-          <h2 class="split">One idea, eleven ways to tell it</h2>
+          <p class="eyebrow">17 styles</p>
+          <h2 class="split">One idea, seventeen ways to tell it</h2>
           <p class="lede">Hover a card to play it. Every clip below was made by Chithram with a free natural voice on an ordinary laptop.</p>
         </div>
         <div class="style-grid" id="style-grid"></div>
@@ -240,14 +240,24 @@
             <h3>Animated charts</h3>
             <p>Bar, line, donut, ranking, versus and timeline charts that build themselves from one line of text.</p>
           </article>
-          <article class="card c-heygen tilt">
-            <h3>HeyGen avatars, through your AI</h3>
-            <p>If your AI app has the HeyGen connector, it makes the avatar clips and passes them to Chithram, which adds captions and graphics. No HeyGen key in Chithram.</p>
-          </article>
           <article class="card c-lang tilt">
             <div class="langs" aria-hidden="true"><span>English</span><span>हिन्दी</span><span>తెలుగు</span><span>தமிழ்</span><span>ಕನ್ನಡ</span><span>മലയാളം</span><span>বাংলা</span><span>मराठी</span></div>
             <h3>Indian languages</h3>
             <p>Scripts in any language your AI writes. Native voices with Sarvam, and captions timed in Hindi, Telugu, Tamil and more.</p>
+          </article>
+          <article class="card c-sizes tilt">
+            <div class="ratios" aria-hidden="true"><i style="--w:64px;--h:36px">16:9</i><i style="--w:27px;--h:48px">9:16</i><i style="--w:40px;--h:50px">4:5</i><i style="--w:44px;--h:44px">1:1</i></div>
+            <h3>Every platform, exact length</h3>
+            <p>Pick YouTube, Shorts, Reels, TikTok, Instagram feed or LinkedIn and the size is set for you. Ask for an exact length in seconds, and render a fast 720p draft, 1080p or 4K.</p>
+          </article>
+          <article class="card c-writer tilt">
+            <p class="typed" aria-hidden="true">Why call a friend by name, not house number?<b></b></p>
+            <h3>A script writer built in</h3>
+            <p>Let Chithram write the script itself with OpenCode's free models, Codex, Gemini, Groq, OpenRouter or a model on your own PC. Every script opens with a hook, in any language.</p>
+          </article>
+          <article class="card c-heygen tilt">
+            <h3>HeyGen avatars, through your AI</h3>
+            <p>If your AI app has the HeyGen connector, it makes the avatar clips and passes them to Chithram, which adds captions and graphics. No HeyGen key in Chithram.</p>
           </article>
         </div>
       </section>
@@ -324,7 +334,8 @@
         </div>
         <div class="faq-list">
           <details><summary>Is it really free?</summary><p>Yes. Chithram is MIT-licensed open source, and it never charges you. The built-in voices and captions are free. If you add keys for services like HeyGen, Sarvam or ElevenLabs, those services bill you directly.</p></details>
-          <details><summary>Do I need an API key?</summary><p>No. When you use Chithram from Claude, Codex, Antigravity or another AI app, that app writes the script with your own plan. Keys are only for optional premium voices or the built-in script writer.</p></details>
+          <details><summary>Do I need an API key?</summary><p>No. When you use Chithram from Claude, Codex, Antigravity or another AI app, that app writes the script with your own plan. Inside the app, the Script writer page can use OpenCode's free models with no key at all. Keys are only for optional premium voices or a paid script writer.</p></details>
+          <details><summary>Which sizes and lengths can I make?</summary><p>16:9 for YouTube, 9:16 for Shorts, Reels and TikTok, 4:5 for the Instagram feed and 1:1 for square posts and LinkedIn. Set any length from 3 seconds to 10 minutes, or an exact number of seconds; Chithram warns you when the narration runs much longer or shorter. Render in 720p, 1080p or 4K.</p></details>
           <details><summary>Can I use my Claude Pro or Max plan?</summary><p>Yes, through Claude Desktop or Claude Code over MCP: Claude writes the script and calls Chithram. Anthropic doesn't allow other apps to sign in with a Claude plan, so Chithram doesn't offer that inside the app.</p></details>
           <details><summary>Does anything get uploaded?</summary><p>No. Rendering, the free voices and caption timing all run on your computer. Text only goes to a service you chose, like your AI app or a voice provider whose key you added.</p></details>
           <details><summary>Mac and Linux?</summary><p>Windows comes first. The code already supports macOS and Linux, and those builds are planned.</p></details>

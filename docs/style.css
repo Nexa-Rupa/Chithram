@@ -205,6 +205,13 @@ h2 { font-size: clamp(36px, 5vw, 64px); font-weight: 700; }
 .card p { color: var(--muted); font-size: 15px; }
 .c-voice, .c-captions { grid-column: span 3; }
 .c-private, .c-charts, .c-lang { grid-column: span 2; }
+.c-sizes, .c-writer { grid-column: span 3; }
+.ratios { display: flex; align-items: flex-end; gap: 14px; height: 56px; margin-bottom: 6px; }
+.ratios i { width: var(--w); height: var(--h); display: grid; place-items: center; border: 2px solid currentColor; border-radius: 6px; font-style: normal; font-size: 10px; font-weight: 700; opacity: 0.85; }
+.typed { font-family: ui-monospace, Consolas, monospace; font-size: 14px; line-height: 1.5; margin: 0 0 6px; min-height: 42px; opacity: 0.9; }
+.typed b { display: inline-block; width: 8px; height: 1em; margin-left: 2px; vertical-align: -2px; background: currentColor; animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typed b { animation: none; } }
 .c-heygen { grid-column: span 6; background: linear-gradient(120deg, rgba(123, 47, 247, 0.28), rgba(255, 122, 47, 0.18)), var(--panel); }
 .c-heygen h3 { margin-top: 0; }
 .wave { display: flex; align-items: center; gap: 5px; height: 64px; }

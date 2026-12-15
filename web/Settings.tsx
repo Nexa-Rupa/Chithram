@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, type KeyName, type KeyStatus } from './api.ts';
 import { ConnectAI } from './ConnectAI.tsx';
-import { AiWriter } from './AiWriter.tsx';
 
 const KEYS: { name: KeyName; title: string; powers: string; where: string; whereUrl: string; placeholder: string }[] = [
   {
@@ -56,7 +55,15 @@ export function Settings({ onChange }: { onChange: () => void }) {
           </div>
         </section>
         <ConnectAI />
-        <AiWriter onChange={onChange} />
+        <section className="key-card">
+          <div className="key-head">
+            <div>
+              <h2>Script writer</h2>
+              <p className="muted small">Pick which AI writes scripts when you use the Create page: your signed-in AI app, an API key, or a free model on this PC.</p>
+            </div>
+            <a className="btn ghost sm" href="#/writer" onClick={onChange}>Open</a>
+          </div>
+        </section>
         {KEYS.map((k) => (
           <KeyCard
             key={k.name}

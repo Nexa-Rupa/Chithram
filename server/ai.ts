@@ -8,6 +8,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -210,6 +211,16 @@ export async function askWriter(system: string, user: string, w = currentWriter(
 const PROMPT_FILE = 'chithram-request.md';
 
 /** Headless one-shot command for each app, as each documents it. */
+/** OpenCode's free, fast model: about 14 s for a script, against 40-55 s for its default model. */
+export const OPENCODE_FAST = 'opencode/deepseek-v4.1-flash-free';
+
+/** npm installs OpenCode as a .cmd shim; its real program sits next to it. Running that directly skips a shell, so a long prompt can be passed as an argument. */
+function realExe(bin: string) {
+  if (!/\.(cmd|bat)$/i.test(bin)) return bin;
+  const exe = path.join(path.dirname(bin), 'node_modules', 'opencode-ai', 'bin', 'opencode.exe');
+  return existsSync(exe) ? exe : bin;
+}
+
 function cliPlan(def: ProviderDef, model: string, prompt: string): { args: string[]; stdin?: string; file?: boolean } {
   const m = (flag: string) => (model ? [flag, model] : []);
   switch (def.id) {
@@ -219,8 +230,8 @@ function cliPlan(def: ProviderDef, model: string, prompt: string): { args: strin
       return { args: ['-p', prompt] };
     case 'grok':
       return { args: ['-p', prompt, '--output-format', 'plain', '--disable-web-search', ...m('--model')] };
-    case 'opencode': // an npm .cmd shim (a shell can't carry a long multi-line argument), so the request goes in a file
-      return { args: ['run', ...m('--model'), `Read the file ${PROMPT_FILE} in the current folder and do exactly what it asks. Reply only with what it asks for.`], file: true };
+    case 'opencode': // the request goes straight in as the message (see runCli: the real .exe, not the npm shim, so no shell)
+      return { args: ['run', '--model', model || OPENCODE_FAST, prompt] };
     default:
       throw new Error(`Unknown app ${def.id}`);
   }
@@ -229,12 +240,16 @@ function cliPlan(def: ProviderDef, model: string, prompt: string): { args: strin
 const SIGN_IN = /not (logged|signed) in|log ?in required|please (log|sign) ?in|open this url to sign in|unauthori[sz]ed|no credentials/i;
 
 async function runCli(def: ProviderDef, model: string, prompt: string): Promise<string> {
-  const bin = (await detectClis())[def.id];
+  let bin = (await detectClis())[def.id];
+  if (bin && def.id === 'opencode') bin = realExe(bin);
   if (!bin) throw Object.assign(new Error(`${def.name} is not installed on this computer. ${def.install}`), { status: 400 });
   // An empty folder: the app has nothing of the user's to read or change while it writes.
   const cwd = await mkdtemp(path.join(os.tmpdir(), 'chithram-ai-'));
   try {
-    const plan = cliPlan(def, model, prompt);
+    let plan = cliPlan(def, model, prompt);
+    // no real .exe found: a shell can't carry a long multi-line argument, so the request goes in a file
+    if (def.id === 'opencode' && /\.(cmd|bat)$/i.test(bin))
+      plan = { args: ['run', '--model', model || OPENCODE_FAST, `Read the file ${PROMPT_FILE} in the current folder and do exactly what it asks. Reply only with what it asks for.`], file: true };
     if (plan.file) await writeFile(path.join(cwd, PROMPT_FILE), prompt, 'utf8');
     const isShim = /\.(cmd|bat)$/i.test(bin);
     const quote = (a: string) => (/[\s"&|<>^%]/.test(a) || a === '' ? `"${a.replace(/"/g, '""')}"` : a);

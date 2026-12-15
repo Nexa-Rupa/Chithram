@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { RenderScene, VideoProps } from '../shared/types.ts';
 import { Captions, Mark, TITLE_FRAMES, TitleCard, parseMarks, plain } from './common.tsx';
+import { Enter } from './fx.tsx';
 import { Character } from './characters.tsx';
 
 const SECTION = ['#E4572E', '#2E86AB', '#3BB273', '#7C4DFF', '#F18F01', '#C1121F'];
@@ -160,7 +161,9 @@ export const WhiteboardVideo: React.FC<VideoProps> = (p) => {
         at += s.durationInFrames;
         return (
           <Sequence key={i} from={from} durationInFrames={s.durationInFrames}>
-            <BoardScene scene={s} index={i} total={p.scenes.length} p={p} />
+            <Enter kind={p.transition} index={i + 1} sfx={p.sfx}>
+              <BoardScene scene={s} index={i} total={p.scenes.length} p={p} />
+            </Enter>
           </Sequence>
         );
       })}

@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import type { Script, StyleId } from '../shared/types.ts';
+import { SILENT_OK, STYLE_FX, type Script, type StyleId } from '../shared/types.ts';
 import { getSecret } from './settings.ts';
 import { askWriter, currentWriter, extractJson, writerLabel } from './ai.ts';
 
@@ -23,6 +23,8 @@ const SceneSchema = z.object({
   expr: z.enum(['happy', 'talk', 'worried', 'surprised', 'neutral']),
   setting: z.enum(['classroom', 'park', 'home', 'space', 'city']),
   code: z.string(),
+  fx: z.string(),
+  seconds: z.number(),
 });
 const ScriptSchema = z.object({ title: z.string(), scenes: z.array(SceneSchema) });
 
@@ -30,23 +32,31 @@ const ScriptSchema = z.object({ title: z.string(), scenes: z.array(SceneSchema) 
 const LooseScene = z.object({
   heading: z.string().max(200).default(''),
   lines: z.array(z.string().max(400)).max(12).default([]),
-  narration: z.string().trim().min(1, 'every scene needs narration').max(5000),
-  cast: z.array(z.enum(['meera', 'arjun', 'bot'])).max(3).optional(),
-  speaker: z.enum(['meera', 'arjun', 'bot']).optional(),
+  narration: z.string().trim().max(5000).default(''),
+  cast: z.array(z.string()).optional().catch(undefined).transform((c) => c?.filter((x): x is 'meera' | 'arjun' | 'bot' => ['meera', 'arjun', 'bot'].includes(x)).slice(0, 3)),
+  speaker: z.enum(['meera', 'arjun', 'bot']).optional().catch(undefined),
   say: z.string().max(400).optional(),
-  expr: z.enum(['happy', 'talk', 'worried', 'surprised', 'neutral']).optional(),
-  setting: z.enum(['classroom', 'park', 'home', 'space', 'city']).optional(),
+  expr: z.enum(['happy', 'talk', 'worried', 'surprised', 'neutral']).optional().catch(undefined),
+  setting: z.enum(['classroom', 'park', 'home', 'space', 'city']).optional().catch(undefined),
   code: z.string().max(5000).optional(),
+  fx: z.string().max(40).optional(),
+  seconds: z.number().min(0).max(30).optional(),
 });
 const LooseScript = z.object({ title: z.string().max(200).optional(), scenes: z.array(LooseScene).min(1).max(20) });
 
 /** Validate a script from outside. Throws an Error with a readable message. */
-export function parseScript(raw: unknown, fallbackTitle: string): Script {
+export function parseScript(raw: unknown, fallbackTitle: string, style?: StyleId): Script {
   const r = LooseScript.safeParse(raw);
   if (!r.success) throw new Error(`Script is not valid: ${z.prettifyError(r.error)}`);
+  const silentOk = style ? SILENT_OK.includes(style) : false;
+  const fxIds = style ? STYLE_FX[style]?.options.map((o) => o.id) : undefined;
+  r.data.scenes.forEach((s, i) => {
+    if (!silentOk && !s.narration) throw new Error(`Script is not valid: scene ${i + 1} needs narration.`);
+    if (s.fx && fxIds && !fxIds.includes(s.fx)) throw new Error(`Script is not valid: scene ${i + 1} fx must be one of ${fxIds.join(', ')}.`);
+  });
   return {
     title: r.data.title?.trim() || fallbackTitle,
-    scenes: r.data.scenes.map((s) => ({ ...s, cast: s.cast ?? [], speaker: s.speaker ?? 'meera', say: s.say ?? '', expr: s.expr ?? 'talk', setting: s.setting ?? 'classroom', code: s.code ?? '' })),
+    scenes: r.data.scenes.map((s) => ({ ...s, cast: s.cast ?? [], speaker: s.speaker ?? 'meera', say: s.say ?? '', expr: s.expr ?? 'talk', setting: s.setting ?? 'classroom', code: s.code ?? '', fx: fxIds ? s.fx || fxIds[0] : undefined, seconds: s.seconds && s.seconds >= 1 ? s.seconds : undefined })),
   };
 }
 
@@ -121,13 +131,44 @@ const STYLE_RULES: Record<StyleId, string> = {
 - "say" = a short label in English caps: BREAKING, EXPLAINED, WHY IT MATTERS, WHAT NEXT, FACT CHECK.
 - Narration: energetic anchor voice, short punchy sentences. Facts must be correct and general; never invent dates, numbers or quotes you are not sure of.
 - cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
+  logo: `Style: LOGO REVEAL. A 5-10 second brand moment: the user's logo (uploaded in Chithram, or a monogram from the brand name) arrives with a reveal, a hit with a sound sting, then the name and tagline.
+- Usually 1 scene, at most 2 (for example a reveal, then a second reveal with a website).
+- "heading" = the brand or channel name exactly as written (max 18 characters fits best). "lines" = [one short tagline, max 6 words] or []. "say" = website or handle, or "".
+- "fx" = the reveal: assemble (pieces fly in), glitch, shine (gloss sweep), burst (light burst), split (two halves join), extrude (3D turn), ink (ink spreads), orbit (rings collapse into the logo).
+- "narration" is optional: "" for music-and-sound only, or a short voice line like the tagline. "seconds" = 5 to 6.
+- cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
+  intro: `Style: CHANNEL INTRO & OUTRO. Short branded cards for a channel or course.
+- Each scene is one card. "fx": intro (channel opener: colour bars, logo, channel name, tagline), title (episode title card), subscribe (subscribe-and-bell reminder), outro (end screen with two "watch next" slots and a subscribe circle; make it 10-20 seconds so the platform's end-screen elements fit).
+- intro: "heading" = channel name, "lines" = [tagline]. title: "heading" = episode title (max 7 words), "say" = e.g. "Episode 12", "lines" = [subtitle]. subscribe: "heading" = channel name, "say" = handle, "lines" = [a short line above, e.g. "New videos every Friday"]. outro: "heading" = e.g. "Thanks for watching", "lines" = labels for the two slots, "say" = handle.
+- "narration" is optional ("" = sound effects only). "seconds" sets the length of silent cards.
+- cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
+  kinetic: `Style: KINETIC TYPOGRAPHY. The narration itself fills the screen: every word appears exactly when it is spoken, in bold motion type.
+- Narration is required and drives everything: write it to be read aloud with punch: short sentences, strong verbs, rhythm, repetition, a memorable last line. About 2.3 words per second.
+- "fx" per scene: stack (lines build up and push older lines away), slam (one huge word at a time, keywords flip the background), rise (a paragraph whose words rise in), scramble (words decode from symbols), type (typewriter). Vary fx across scenes.
+- "lines" = 1-4 keywords from that scene's narration to emphasise (exact words that appear in the narration). "heading" = a 1-3 word label for the scene.
+- Great for quotes, motivation, manifestos, lyric-style explainers and hooks. say: "", cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
+  trailer: `Style: CINEMATIC TRAILER. Movie-trailer feel: dark, letterboxed, light leaks, lens flares, deep booms, big serif titles.
+- "fx" per scene: text (story lines appear one at a time), impact (one huge word with a boom), title (metallic title reveal), image (a picture attached to the scene, with slow camera move; without one a dark nebula), date (release card: "say" = e.g. COMING SOON or a date, "lines" = small credits).
+- Structure: 3-4 "text" scenes building tension, an "impact", the "title", then a "date" card. "lines" for text scenes = 1-3 short phrases (max 6 words each), shown one at a time, in UPPERCASE-friendly words ("IN A WORLD...", "ONE IDEA", "CHANGED EVERYTHING").
+- "narration" is optional: a deep trailer voice line per scene, or "" for sound design only. "seconds" sets silent scene length (3-6).
+- cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
+  promo: `Style: PRODUCT PROMO. A clean launch video for an app, product or service.
+- "fx" per scene: hero (logo, product name, tagline and a device), screen (a laptop or phone showing the product: the user can attach a screenshot; otherwise a generated app screen built from "lines"; a cursor clicks the line wrapped in *stars* and the camera zooms in), features (2-4 cards from "lines", each "Title: short benefit"), stat (big number: lines = ["10x faster setup"]), quote (testimonial: "say" = the quote, lines = [name, role]), cta (call to action: "say" = button text, lines = [website]).
+- Typical order: hero, screen, features, stat or quote, cta. "heading" = the scene headline (max 7 words), wrap the key word in *stars*.
+- Narration: confident and benefit-led, one idea per scene. Never invent customer names or numbers the user did not give; if unsure, use a generic role like "Early user" and avoid stats.
+- cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
+  overlay: `Style: OVERLAY PACK. Animated graphics with a transparent background that the user drops on top of their own footage. Each scene is one separate element, exported as its own transparent clip.
+- "fx": lower-third ("heading" = name, "lines" = [title or role]), callout ("heading" = label, "lines" = [detail]), subscribe ("heading" = channel name, "say" = handle, "lines" = [button text]), ticker ("say" = label like LIVE or NEWS, "lines" = the items that scroll), title ("heading" = title, "lines" = [subtitle]), social ("say" = @handle, "lines" = [platform or call to action]).
+- "narration" = "" (overlays are silent; they get small sound effects). "seconds" = how long the element stays (3-10).
+- cast: [], speaker: "meera", expr: "talk", setting: "city", code: "".`,
 };
 
 const JSON_SHAPE = `Answer with ONLY one JSON object, no other text, in exactly this shape:
-{"title": string, "scenes": [{"heading": string, "lines": string[], "narration": string, "cast": ("meera"|"arjun"|"bot")[], "speaker": "meera"|"arjun"|"bot", "say": string, "expr": "happy"|"talk"|"worried"|"surprised"|"neutral", "setting": "classroom"|"park"|"home"|"space"|"city", "code": string}]}
+{"title": string, "scenes": [{"heading": string, "lines": string[], "narration": string, "cast": ("meera"|"arjun"|"bot")[], "speaker": "meera"|"arjun"|"bot", "say": string, "expr": "happy"|"talk"|"worried"|"surprised"|"neutral", "setting": "classroom"|"park"|"home"|"space"|"city", "code": string, "fx": string, "seconds": number}]}
+"fx" and "seconds" matter only for styles that describe them; otherwise use "" and 0.
 Every field is required in every scene (use "" or [] when a field is not used). Do not use any tools or files.`;
 
-export async function writeScript(req: ScriptRequest): Promise<{ script: Script; source: 'claude' | 'template'; by?: string }> {
+export async function writeScript(req: ScriptRequest, strict = false): Promise<{ script: Script; source: 'claude' | 'template'; by?: string; note?: string }> {
   const w = currentWriter();
   if (w) {
     try {
@@ -135,7 +176,10 @@ export async function writeScript(req: ScriptRequest): Promise<{ script: Script;
       const script = w.def.kind === 'anthropic' && w.model.startsWith('claude-') ? await writeWithClaude(req, w.model) : await writeWithAny(req, w);
       return { script, source: 'claude', by: writerLabel(w) ?? undefined };
     } catch (err) {
-      console.warn(`[script] ${w.def.name} failed, using template:`, (err as Error).message);
+      const why = (err as Error).message;
+      console.warn(`[script] ${w.def.name} failed, using template:`, why);
+      if (strict) throw new Error(`${w.def.name} could not write the script: ${why}`);
+      return { script: templateScript(req), source: 'template', note: `${w.def.name} could not write this script (${why.slice(0, 200)}), so this is the basic template. Fix it on the Script writer page, then press Rewrite with AI.` };
     }
   }
   return { script: templateScript(req), source: 'template' };
@@ -144,7 +188,8 @@ export async function writeScript(req: ScriptRequest): Promise<{ script: Script;
 function systemPrompt(req: ScriptRequest) {
   return `You write scripts for Chithram, an AI video studio for teachers and creators.
 ${STYLE_RULES[req.style]}
-General rules: plain simple English (or the requested language for narration), short sentences, no jargon without an example, facts must be correct. Never mention real brands or real people.`;
+General rules: plain simple English (or the requested language for narration), short sentences, no jargon without an example, facts must be correct. Never mention real brands or real people.
+Narration craft: open the first scene with a hook (a question, a surprising fact or a tiny story) in its first sentence; never start with "Welcome to this video", "Hi everyone" or "In this video". One idea per scene, each scene leading into the next. End with a short, memorable takeaway. Never talk about the script, the scenes or these instructions. No stage directions or labels such as "Narrator:" inside narration, and no markdown. Write narration and on-screen text in the requested narration language.`;
 }
 
 function userPrompt(req: ScriptRequest) {
@@ -158,7 +203,7 @@ Target length: ${req.length} seconds, so about ${words} spoken words in total ac
 
 async function writeWithAny(req: ScriptRequest, w: NonNullable<ReturnType<typeof currentWriter>>): Promise<Script> {
   const text = await askWriter(`${systemPrompt(req)}\n\n${JSON_SHAPE}`, userPrompt(req), w);
-  const script = parseScript(extractJson(text), req.topic);
+  const script = parseScript(extractJson(text), req.topic, req.style);
   if (!script.scenes.length) throw new Error('empty script');
   return script;
 }
@@ -184,7 +229,7 @@ async function writeWithClaude(req: ScriptRequest, model = 'claude-opus-5-5'): P
   if (response.stop_reason === 'refusal') throw new Error('refused');
   const out = response.parsed_output;
   if (!out || !out.scenes.length) throw new Error('empty script');
-  return out;
+  return parseScript({ ...out, scenes: out.scenes.map((sc) => ({ ...sc, fx: sc.fx || undefined })) }, req.topic, req.style);
 }
 
 /** Works with no API key: a simple, honest structure the user can edit before rendering. */
@@ -193,6 +238,68 @@ export function templateScript(req: ScriptRequest): Script {
   // "What is an API?" -> "an API", so template sentences read naturally.
   const subj = t.replace(/[?.!]+$/, '').replace(/^(what|how|why)\s+(is|are|does|do)\s+/i, '').trim() || t;
   const scene = (heading: string, lines: string[], narration: string, extra: Partial<Script['scenes'][number]> = {}) => ({ heading, lines, narration, cast: [], speaker: 'meera' as const, say: '', expr: 'talk' as const, setting: 'classroom' as const, code: '', ...extra });
+  const brand = t.length <= 22 ? t : subj.split(' ').slice(0, 3).join(' ');
+  if (req.style === 'logo') {
+    return { title: brand, scenes: [scene(brand, ['Made with care'], '', { fx: 'assemble', seconds: 5 })] };
+  }
+  if (req.style === 'intro') {
+    return {
+      title: brand,
+      scenes: [
+        scene(brand, ['Learn something new every week'], '', { fx: 'intro', seconds: 4 }),
+        scene(subj, ['The simple version'], '', { fx: 'title', say: 'Episode 1', seconds: 3.5 }),
+        scene(brand, ['New videos every week'], '', { fx: 'subscribe', say: '@yourchannel', seconds: 3.5 }),
+        scene('Thanks for watching', ['Watch next', 'Best of the channel'], '', { fx: 'outro', say: '@yourchannel', seconds: 12 }),
+      ],
+    };
+  }
+  if (req.style === 'kinetic') {
+    return {
+      title: t,
+      scenes: [
+        scene('The idea', ['simple', 'everything'], `Here is a simple idea. ${subj}. It sounds big. It is not.`, { fx: 'stack' }),
+        scene('Why', ['once'], `Understand it once, and you will see it everywhere.`, { fx: 'slam' }),
+        scene('How', ['example', 'click'], `Start with one everyday example. Then let the idea click.`, { fx: 'rise' }),
+        scene('Remember', ['today'], `So start today. One small step. Then another.`, { fx: 'scramble' }),
+      ],
+    };
+  }
+  if (req.style === 'trailer') {
+    return {
+      title: t,
+      scenes: [
+        scene('Opening', ['Every day', 'we use it', 'without thinking'], '', { fx: 'text', seconds: 5 }),
+        scene('Turn', ['But what if', 'you finally understood it?'], '', { fx: 'text', seconds: 4.5 }),
+        scene('Now', [], '', { fx: 'impact', seconds: 2.5 }),
+        scene(t, ['A Chithram lesson'], '', { fx: 'title', seconds: 5 }),
+        scene(brand, ['Written by your AI', 'Voiced and rendered on your PC'], '', { fx: 'date', say: 'Coming soon', seconds: 4.5 }),
+      ].map((s, i) => (i === 2 ? { ...s, heading: 'Now' } : s)),
+    };
+  }
+  if (req.style === 'promo') {
+    return {
+      title: brand,
+      scenes: [
+        scene(`Meet *${brand}*`, [`The simple way to get ${subj} done`], `Meet ${brand}. The simple way to get ${subj} done.`, { fx: 'hero' }),
+        scene('Everything in *one place*', ['Projects', '*Reports*', 'Team', 'Settings'], `Everything lives in one place. One click, and your reports are ready.`, { fx: 'screen', say: 'New' }),
+        scene('Built for *speed*', ['Fast: set up in minutes', 'Simple: no training needed', 'Private: your data stays yours'], `It is fast to set up, simple to use, and your data stays yours.`, { fx: 'features' }),
+        scene(`Try *${brand}* today`, ['yourwebsite.com'], `Try ${brand} today.`, { fx: 'cta', say: 'Get started' }),
+      ],
+    };
+  }
+  if (req.style === 'overlay') {
+    return {
+      title: `${brand} overlays`,
+      scenes: [
+        scene('Your Name', ['Host, ' + brand], '', { fx: 'lower-third', seconds: 5 }),
+        scene(brand, ['Subscribe'], '', { fx: 'subscribe', say: '@yourchannel', seconds: 4 }),
+        scene('Key point', ['Look here'], '', { fx: 'callout', seconds: 4 }),
+        scene('Ticker', ['New video every Friday', 'Comment your questions', 'Follow for more'], '', { fx: 'ticker', say: 'LIVE', seconds: 8 }),
+        scene(t, ['Part 1'], '', { fx: 'title', seconds: 4 }),
+        scene('Follow', ['Follow for more'], '', { fx: 'social', say: '@yourchannel', seconds: 4 }),
+      ],
+    };
+  }
   if (req.style === 'tutorial') {
     return {
       title: t,

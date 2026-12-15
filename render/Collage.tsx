@@ -92,8 +92,10 @@ const Note: React.FC<{ text: string; at: number; i: number; seed: number; size: 
 
 const Board: React.FC<{ scene: RenderScene; index: number; total: number }> = ({ scene, index, total }) => {
   const frame = useCurrentFrame();
-  const { width } = useVideoConfig();
+  const { width, height } = useVideoConfig();
   const vertical = width < 1200;
+  // square and 4:5 canvases: headline on top, notes panel underneath
+  const stacked = !vertical && width < 1700;
   const lines = scene.lines.filter((l) => l.trim()).slice(0, 4);
   const speak = speakFrames(scene);
   const drift = interpolate(frame, [0, scene.durationInFrames], [1.0, 1.05], clamp);
@@ -106,16 +108,16 @@ const Board: React.FC<{ scene: RenderScene; index: number; total: number }> = ({
     <AbsoluteFill style={{ overflow: 'hidden', background: PAPER }}>
       <AbsoluteFill style={{ transform: `scale(${drift}) translateX(${pan}px)`, opacity: enter }}>
         <Paper id={String(index)} />
-        <div style={{ position: 'absolute', left: vertical ? 70 : 110, top: vertical ? 200 : 150, width: vertical ? 940 : 820 }}>
+        <div style={{ position: 'absolute', left: vertical ? 70 : 110, top: vertical ? 200 : stacked ? 110 : 150, width: vertical ? 940 : stacked ? width - 220 : 820 }}>
           <div style={{ fontFamily: TYPE, fontSize: 26, color: RED, letterSpacing: 3, marginBottom: 18 }}>
             {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </div>
           <Slam text={scene.heading} size={headSize} />
         </div>
         {/* graph-paper panel that grows with the notes on it */}
-        <div style={{ position: 'absolute', right: vertical ? 50 : 120, top: vertical ? 760 : 190, width: vertical ? 980 : 820, padding: vertical ? '70px 50px 40px' : '64px 60px 30px', transform: `rotate(${index % 2 ? 1.2 : -1.2}deg)`, background: '#F8F6EE', backgroundImage: 'linear-gradient(#cfd8e6 1px, transparent 1px), linear-gradient(90deg, #cfd8e6 1px, transparent 1px)', backgroundSize: '36px 36px', boxShadow: '0 10px 26px rgba(50,30,10,0.18)', opacity: ramp(frame, beat(scene, 0, lines.length, 22), 8), display: lines.length && frame >= beat(scene, 0, lines.length, 22) ? 'block' : 'none' }}>
+        <div style={{ position: 'absolute', right: vertical ? 50 : 120, top: vertical ? 760 : stacked ? Math.round(height * 0.42) : 190, width: vertical ? 980 : stacked ? width - 240 : 820, padding: vertical ? '70px 50px 40px' : '64px 60px 30px', transform: `rotate(${index % 2 ? 1.2 : -1.2}deg)`, background: '#F8F6EE', backgroundImage: 'linear-gradient(#cfd8e6 1px, transparent 1px), linear-gradient(90deg, #cfd8e6 1px, transparent 1px)', backgroundSize: '36px 36px', boxShadow: '0 10px 26px rgba(50,30,10,0.18)', opacity: ramp(frame, beat(scene, 0, lines.length, 22), 8), display: lines.length && frame >= beat(scene, 0, lines.length, 22) ? 'block' : 'none' }}>
           {lines.map((l, i) => (
-            <Note key={i} text={l} at={beat(scene, i, lines.length, 22)} i={i} seed={index * 10} size={vertical ? 44 : 38} width={vertical ? 880 : 700} />
+            <Note key={i} text={l} at={beat(scene, i, lines.length, 22)} i={i} seed={index * 10} size={vertical ? 44 : 38} width={vertical ? 880 : stacked ? width - 360 : 700} />
           ))}
         </div>
         {scene.say?.trim() && frame >= tagAt && (

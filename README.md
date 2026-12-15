@@ -20,14 +20,20 @@ Chithram turns a topic or a script into a finished MP4 on your computer, with a 
 
 **[▶ Watch the sample videos on the website](https://nexa-rupa.github.io/Chithram/#samples)**
 
-## 11 styles
+## Sizes, length and quality
+
+On the Create page, pick where the video will go: **YouTube** (16:9), **YouTube Shorts**, **Instagram Reels** or **TikTok** (9:16), **Instagram feed** (4:5), **Square post** or **LinkedIn** (1:1). You can still change the size. Set a length from 3 seconds to 10 minutes, or an **exact** number of seconds (Chithram fits silent scenes to it and warns when the narration is much longer or shorter), and render at **720p** (fast draft), **1080p** or **4K**. AI apps get the same options: `platform`, `length_seconds` and `quality`.
+
+## 17 styles
 
 | | | |
 |---|---|---|
 | <img src="docs/assets/styles/style-whiteboard.png" width="260" /><br /><b>Whiteboard Lecture</b><br />Teacher-style board with circles and highlights | <img src="docs/assets/styles/style-cartoon.png" width="260" /><br /><b>Cartoon Short</b><br />Meera, Arjun and Bot act out the idea | <img src="docs/assets/styles/style-tutorial.png" width="260" /><br /><b>Motion Tutorial</b><br />Course slides with real code typed on screen |
 | <img src="docs/assets/styles/style-collage.png" width="260" /><br /><b>Paper Collage</b><br />Cut-out paper and slamming headlines | <img src="docs/assets/styles/style-vintage.png" width="260" /><br /><b>Vintage 2D</b><br />1930s ink, grain and title cards | <img src="docs/assets/styles/style-stickman.png" width="260" /><br /><b>Stickman Story</b><br />Stick figures on notebook paper |
 | <img src="docs/assets/styles/style-stats.png" width="260" /><br /><b>Stats &amp; Top-10</b><br />Bold cards, count-ups and ranked lists | <img src="docs/assets/styles/style-story3d.png" width="260" /><br /><b>3D Story</b><br />Blocky 3D world, moving camera | <img src="docs/assets/styles/style-charts.png" width="260" /><br /><b>Data &amp; Charts</b><br />Bar, line, donut and timeline charts |
-| <img src="docs/assets/styles/style-ugc.png" width="260" /><br /><b>UGC Reel</b><br />A creator talks to camera, with stickers | <img src="docs/assets/styles/style-news.png" width="260" /><br /><b>Regional News Reel</b><br />Breaking headlines in Indian languages | |
+| <img src="docs/assets/styles/style-ugc.png" width="260" /><br /><b>UGC Reel</b><br />A creator talks to camera, with stickers | <img src="docs/assets/styles/style-news.png" width="260" /><br /><b>Regional News Reel</b><br />Breaking headlines in Indian languages | <img src="docs/assets/styles/style-kinetic.png" width="260" /><br /><b>Kinetic Typography</b><br />Every word lands as it is spoken |
+| <img src="docs/assets/styles/style-logo.png" width="260" /><br /><b>Logo Reveal</b><br />8 reveals with a sound sting | <img src="docs/assets/styles/style-intro.png" width="260" /><br /><b>Channel Intro &amp; Outro</b><br />Openers, title cards, end screens | <img src="docs/assets/styles/style-trailer.png" width="260" /><br /><b>Cinematic Trailer</b><br />Letterbox, flares and booms |
+| <img src="docs/assets/styles/style-promo.png" width="260" /><br /><b>Product Promo</b><br />Device mock-ups, clicks and feature cards | <img src="docs/assets/styles/style-overlay.png" width="260" /><br /><b>Overlay Pack</b><br />Transparent lower thirds, callouts and tickers | |
 
 ## How it works
 
@@ -110,11 +116,13 @@ Apps that connect by URL can use `http://127.0.0.1:4400/mcp` while Chithram is o
 
 ## AI script writer (optional)
 
-You only need this to make videos inside Chithram without an AI app. In **Settings → AI script writer**, pick one:
+You only need this to make videos inside Chithram without an AI app. Open **Script writer** in the menu (the sidebar shows which writer is in use) and pick one:
 
 - **Your plan:** an AI app already installed and signed in on this PC: **Codex** (ChatGPT plan), **Antigravity CLI** (Google account; it replaces Gemini CLI), **OpenCode** (including its free models) or **Grok Build** (formerly Cursor CLI). Chithram runs the app's own command line in an empty temporary folder and never reads its sign-in tokens.
 - **API key:** Claude, OpenAI, Google Gemini (has a free tier), OpenRouter, Groq or DeepSeek.
 - **Free on this PC:** Ollama or LM Studio.
+
+**Fastest free start:** OpenCode with its default model, DeepSeek Flash (free), writes a script in about 15–20 seconds. The page has **Sign in**, **Update** and **Install** buttons for the command-line apps, and each writer is tested before Chithram switches to it. If a writer fails, the project says why and keeps a basic template; press **Rewrite with AI** in the editor once it works.
 
 **Claude Pro or Max:** connect Claude Desktop or Claude Code over MCP instead. Anthropic doesn't allow other apps to sign in with a Claude plan, so Chithram doesn't offer Claude Code as a script writer.
 

@@ -4,21 +4,29 @@ import path from 'node:path';
 // Bring in audio / video that the user's AI app made elsewhere (for example a
 // HeyGen voice or avatar clip from the HeyGen connector): a URL is downloaded,
 // a local file is copied. Only media file types are accepted.
-const EXT: Record<'audio' | 'video', string[]> = {
+type Kind = 'audio' | 'video' | 'image';
+const EXT: Record<Kind, string[]> = {
   audio: ['.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac'],
   video: ['.mp4', '.webm', '.mov'],
+  image: ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif'],
 };
 const MIME: Record<string, string> = {
   'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/wave': '.wav', 'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/mp4': '.m4a', 'audio/aac': '.aac', 'audio/ogg': '.ogg', 'audio/flac': '.flac',
   'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov',
+  'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg', 'image/gif': '.gif',
 };
 const MAX_BYTES = 500 * 1024 * 1024;
 
-export async function importMedia(src: { url?: string; file?: string }, kind: 'audio' | 'video', dir: string, base: string): Promise<string> {
+export async function importMedia(src: { url?: string; file?: string }, kind: Kind, dir: string, base: string, data0?: Buffer, ext0?: string): Promise<string> {
   await fs.mkdir(dir, { recursive: true });
   let ext: string;
   let data: Buffer;
-  if (src.url) {
+  if (data0) {
+    ext = (ext0 ?? '').toLowerCase();
+    if (!EXT[kind].includes(ext)) throw new Error(`Use ${EXT[kind].join(', ')} files.`);
+    if (data0.length > MAX_BYTES) throw new Error('File is larger than 500 MB.');
+    data = data0;
+  } else if (src.url) {
     let u: URL;
     try {
       u = new URL(String(src.url));
@@ -32,7 +40,7 @@ export async function importMedia(src: { url?: string; file?: string }, kind: 'a
     const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     ext = path.extname(u.pathname).toLowerCase();
     if (!EXT[kind].includes(ext)) ext = MIME[type] ?? '';
-    if (!EXT[kind].includes(ext)) throw new Error(`That link is not ${kind === 'audio' ? 'an audio' : 'a video'} file (${type || 'unknown type'}).`);
+    if (!EXT[kind].includes(ext)) throw new Error(`That link is not ${kind === 'audio' ? 'an audio' : kind === 'image' ? 'an image' : 'a video'} file (${type || 'unknown type'}).`);
     data = Buffer.from(await res.arrayBuffer());
     if (data.length > MAX_BYTES) throw new Error('File is larger than 500 MB.');
   } else if (src.file) {

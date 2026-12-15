@@ -14,7 +14,7 @@ import { API_BASE, APP_ROOT } from './paths.ts';
 
 const VERSION = '0.2.0';
 
-const INSTRUCTIONS = `Chithram makes videos on this computer: whiteboard lectures, cartoons, tutorials, stats shorts, data charts, 3D stories, UGC reels, news reels and more.
+const INSTRUCTIONS = `Chithram makes videos on this computer: whiteboard lectures, cartoons, tutorials, stats shorts, data charts, 3D stories, UGC reels, news reels, and motion-design pieces: logo reveals, channel intros and outros, kinetic typography, cinematic trailers, product promos and transparent overlay packs.
 
 Workflow:
 1. list_styles, then get_style_guide for the chosen style. Follow its rules and the example script's shape exactly.
@@ -24,6 +24,10 @@ Workflow:
 
 HeyGen without a key in Chithram: if the user has the HeyGen connector in this AI app, use it to make each scene's narration (text to speech) or, for UGC reels, an avatar video per scene. Pass the resulting links to attach_scene_media (audio_url or video_url) for each scene, then render_video. Attached audio replaces Chithram's own voice for that scene; an attached avatar video (UGC only) is shown full screen with its own sound.
 
+Motion-design styles (logo, intro, kinetic, trailer, promo, overlay): each scene has an "fx" (the animation; get_style_guide lists them) and, for silent scenes, "seconds". Narration may be "" in logo, intro, trailer, promo and overlay: those scenes play with music-free sound effects only. Pass the user's logo as "logo" (URL or local file path) and their colour as "brand_color"; promo and trailer scenes can show a picture via attach_scene_media image_url/image_path. "transition" (cut, fade, slide, zoom, whip, flash, glitch, iris, wipe) sets how scenes change in every style. Overlay renders give one transparent .mov per element: list them from "downloads".
+
+Sizes and length: pass "platform" (youtube, shorts, reels, insta-feed, square, tiktok, linkedin) or "format", "quality" (720p for a quick draft, 4k when asked) and "length_seconds" when the user names a length.
+
 Facts in scripts must be correct. Do not invent statistics; use well-known rounded figures or a list instead.`;
 
 const CAST = ['meera', 'arjun', 'bot'];
@@ -32,15 +36,17 @@ const SCENE = {
   properties: {
     heading: { type: 'string', description: 'Scene heading / hook text. Wrap a key word in *stars* to highlight it.' },
     lines: { type: 'array', items: { type: 'string' }, description: 'On-screen lines; meaning depends on the style (see get_style_guide).' },
-    narration: { type: 'string', description: 'What the voice says in this scene.' },
+    narration: { type: 'string', description: 'What the voice says in this scene. May be "" in logo, intro, trailer, promo and overlay styles.' },
     cast: { type: 'array', items: { type: 'string', enum: CAST } },
     speaker: { type: 'string', enum: CAST },
     say: { type: 'string', description: 'Speech bubble / tip / source line, depending on the style.' },
     expr: { type: 'string', enum: ['happy', 'talk', 'worried', 'surprised', 'neutral'] },
     setting: { type: 'string', enum: ['classroom', 'park', 'home', 'space', 'city'] },
     code: { type: 'string', description: 'Motion Tutorial only: a short code snippet.' },
+    fx: { type: 'string', description: 'Motion-design styles: the animation for this scene (see get_style_guide).' },
+    seconds: { type: 'number', minimum: 1, maximum: 30, description: 'Length of a silent scene in seconds (motion-design styles).' },
   },
-  required: ['narration'],
+  required: ['heading'],
 };
 const VOICE = {
   type: 'object',
@@ -50,7 +56,10 @@ const VOICE = {
 };
 const AVATAR = { type: 'object', description: 'UGC Reel only: a HeyGen avatar from list_avatars (needs the HeyGen key in Settings).', properties: { id: { type: 'string' }, name: { type: 'string' }, preview: { type: 'string' } }, required: ['id'] };
 const CAPTIONS = { type: 'string', enum: ['classic', 'karaoke', 'bold', 'minimal', 'none'] };
-const FORMAT = { type: 'string', enum: ['16:9', '9:16'] };
+const FORMAT = { type: 'string', enum: ['16:9', '9:16', '1:1', '4:5'], description: '16:9 landscape, 9:16 vertical, 1:1 square, 4:5 portrait. Overrides platform.' };
+const PLATFORM = { type: 'string', enum: ['youtube', 'shorts', 'reels', 'insta-feed', 'square', 'tiktok', 'linkedin'], description: 'Where it will be posted; sets the size (youtube 16:9; shorts, reels, tiktok 9:16; insta-feed 4:5; square and linkedin 1:1).' };
+const QUALITY = { type: 'string', enum: ['720p', '1080p', '4k'], description: '720p renders fastest (drafts); 4k is slow. Default 1080p.' };
+const LENGTH = { type: 'number', minimum: 3, maximum: 600, description: 'Exact length the user wants, in seconds. Write about 2.3 narration words per second to match it; silent scenes are stretched to fit, and the result reports a warning if the voice runs long or short.' };
 
 const TOOLS = [
   { name: 'list_styles', description: 'List the video styles Chithram can make, caption looks, and which voice providers are connected.', inputSchema: { type: 'object', properties: {} } },
@@ -87,28 +96,34 @@ const TOOLS = [
         title: { type: 'string' },
         scenes: { type: 'array', items: SCENE, minItems: 1, maxItems: 20 },
         format: FORMAT,
+        platform: PLATFORM,
+        quality: QUALITY,
+        length_seconds: LENGTH,
         captions: CAPTIONS,
         language: { type: 'string', description: 'Narration language, e.g. English, Hindi, Telugu.' },
         audience: { type: 'string' },
         voice: VOICE,
         avatar: AVATAR,
+        brand_color: { type: 'string', description: 'Brand colour as #rrggbb.' },
+        transition: { type: 'string', enum: ['cut', 'fade', 'slide', 'zoom', 'whip', 'flash', 'glitch', 'iris', 'wipe'] },
+        logo: { type: 'string', description: 'Logo image: a URL or a local file path (png, jpg, webp, svg).' },
       },
       required: ['style', 'title', 'scenes'],
     },
   },
   {
     name: 'update_video',
-    description: 'Change a project before rendering: script, voice, captions, format or avatar (avatar: null removes it).',
+    description: 'Change a project before rendering: script, voice, captions, format, avatar (avatar: null removes it), logo, brand colour or transition.',
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' }, title: { type: 'string' }, scenes: { type: 'array', items: SCENE }, voice: VOICE, captions: CAPTIONS, format: FORMAT, avatar: { anyOf: [AVATAR, { type: 'null' }] } },
+      properties: { id: { type: 'string' }, title: { type: 'string' }, scenes: { type: 'array', items: SCENE }, voice: VOICE, captions: CAPTIONS, format: FORMAT, platform: PLATFORM, quality: QUALITY, length_seconds: LENGTH, avatar: { anyOf: [AVATAR, { type: 'null' }] }, brand_color: { type: 'string', description: 'Brand colour as #rrggbb.' }, transition: { type: 'string', enum: ['cut', 'fade', 'slide', 'zoom', 'whip', 'flash', 'glitch', 'iris', 'wipe'] }, logo: { type: 'string', description: 'Logo image: a URL or a local file path (png, jpg, webp, svg).' }, },
       required: ['id'],
     },
   },
   {
     name: 'attach_scene_media',
     description:
-      'Use audio or an avatar clip made elsewhere (e.g. with the HeyGen connector) for one scene. Give a URL or a local file path. Audio replaces Chithram\'s voice for that scene. video_* is for UGC Reel scenes: the clip fills the screen and its own sound is used if no audio is attached.',
+      'Use audio, an avatar clip or a picture made elsewhere (e.g. with the HeyGen connector) for one scene. Give a URL or a local file path. Audio replaces Chithram\'s voice for that scene. video_* is for UGC Reel scenes: the clip fills the screen and its own sound is used if no audio is attached.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -118,6 +133,8 @@ const TOOLS = [
         audio_path: { type: 'string' },
         video_url: { type: 'string' },
         video_path: { type: 'string' },
+        image_url: { type: 'string', description: 'Promo and trailer: a picture or screenshot shown in this scene.' },
+        image_path: { type: 'string' },
         words: { type: 'array', description: 'Optional word timings for captions, seconds from the start of this clip.', items: { type: 'object', properties: { text: { type: 'string' }, start: { type: 'number' }, end: { type: 'number' } }, required: ['text', 'start', 'end'] } },
         clear: { type: 'boolean', description: 'Remove media attached to this scene.' },
       },
@@ -154,19 +171,35 @@ export function createMcpServer(base = API_BASE) {
     if (!res.ok) throw new Error(j.error || `${res.status} ${res.statusText}`);
     return j;
   };
+  /** Rough length before rendering: speech at 2.3 words a second plus pauses, or the silent scene times. */
+  const estimate = (p: Json) => {
+    if (!p.script?.scenes) return undefined;
+    const sec = (p.script.scenes as Json[]).reduce((a, s) => {
+      const w = String(s.narration ?? '').split(/\s+/).filter(Boolean).length;
+      return a + (w ? w / 2.3 + 0.7 : Number(s.seconds) || 4);
+    }, 0);
+    return Math.round(sec);
+  };
   const brief = (p: Json) => ({
     id: p.id,
     title: p.script?.title,
     style: p.style,
     format: p.format,
+    platform: p.platform,
+    quality: p.quality,
+    targetSeconds: p.length,
+    estimatedSeconds: estimate(p),
     status: p.status,
     progress: Math.round((p.progress ?? 0) * 100) + '%',
     message: p.message,
     scenes: p.script?.scenes?.length,
     durationSec: p.durationSec ? Math.round(p.durationSec * 10) / 10 : undefined,
     file: p.file,
+    warning: p.warning,
+    downloads: p.downloads?.length ? p.downloads : undefined,
     openInChithram: `${base}/#/p/${p.id}`,
   });
+  const setLogo = (id: string, src: string) => call('POST', `/api/projects/${encodeURIComponent(id)}/logo`, /^https?:\/\//i.test(src) ? { url: src } : { path: src });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   const handlers: Record<string, (a: Json) => Promise<unknown>> = {
@@ -204,10 +237,19 @@ export function createMcpServer(base = API_BASE) {
         captions: a.captions,
         voice: a.voice,
         avatar: a.avatar,
-        length: 60,
+        length: a.length_seconds ?? 60,
+        exactLength: a.length_seconds !== undefined,
+        platform: a.platform,
+        quality: a.quality,
         script: { title: a.title, scenes: a.scenes },
+        brandColor: a.brand_color,
+        transition: a.transition,
       });
-      return { ...brief(p), next: 'Call render_video (or attach_scene_media first).' };
+      if (a.logo) await setLogo(p.id, a.logo);
+      const b = brief(p);
+      const off = b.estimatedSeconds !== undefined && a.length_seconds ? b.estimatedSeconds - a.length_seconds : 0;
+      const hint = Math.abs(off) > Math.max(3, a.length_seconds * 0.1) ? ` The narration reads about ${b.estimatedSeconds}s but ${a.length_seconds}s was asked: ${off > 0 ? 'shorten' : 'lengthen'} it by about ${Math.round(Math.abs(off) * 2.3)} words with update_video first.` : '';
+      return { ...b, next: 'Call render_video (or attach_scene_media first).' + hint };
     },
     update_video: async (a) => {
       const body: Json = {};
@@ -215,7 +257,10 @@ export function createMcpServer(base = API_BASE) {
         const cur = await call('GET', `/api/projects/${encodeURIComponent(a.id)}`);
         body.script = { title: a.title ?? cur.script.title, scenes: a.scenes ?? cur.script.scenes };
       }
-      for (const k of ['voice', 'captions', 'format', 'avatar']) if (a[k] !== undefined) body[k] = a[k];
+      for (const k of ['voice', 'captions', 'format', 'avatar', 'transition', 'platform', 'quality']) if (a[k] !== undefined) body[k] = a[k];
+      if (a.length_seconds !== undefined) body.length = a.length_seconds;
+      if (a.brand_color !== undefined) body.brandColor = a.brand_color;
+      if (a.logo) await setLogo(a.id, a.logo);
       return brief(await call('PATCH', `/api/projects/${encodeURIComponent(a.id)}`, body));
     },
     attach_scene_media: async (a) =>
@@ -225,6 +270,8 @@ export function createMcpServer(base = API_BASE) {
         audioPath: a.audio_path,
         videoUrl: a.video_url,
         videoPath: a.video_path,
+        imageUrl: a.image_url,
+        imagePath: a.image_path,
         words: a.words,
         clear: a.clear,
       }),

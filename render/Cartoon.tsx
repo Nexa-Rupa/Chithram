@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { CastId, RenderScene, VideoProps } from '../shared/types.ts';
 import { Captions, Mark, TITLE_FRAMES, TitleCard, plain } from './common.tsx';
+import { Enter } from './fx.tsx';
 import { Character } from './characters.tsx';
 
 const INK = '#1E1B2E';
@@ -138,7 +139,9 @@ export const CartoonVideo: React.FC<VideoProps> = (p) => {
         at += s.durationInFrames;
         return (
           <Sequence key={i} from={from} durationInFrames={s.durationInFrames}>
-            <Stage scene={s} index={i} p={p} />
+            <Enter kind={p.transition} index={i + 1} sfx={p.sfx}>
+              <Stage scene={s} index={i} p={p} />
+            </Enter>
           </Sequence>
         );
       })}

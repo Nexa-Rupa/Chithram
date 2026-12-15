@@ -1,8 +1,10 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { FPS, type CaptionStyle, type RenderScene } from '../shared/types.ts';
+import { FPS, NO_TITLE, type CaptionStyle, type RenderScene, type StyleId } from '../shared/types.ts';
 
 export const TITLE_FRAMES = 60;
+/** Title-card length for a style (some styles open straight into scene 1). */
+export const titleFrames = (style: StyleId) => (NO_TITLE.includes(style) ? 0 : TITLE_FRAMES);
 
 /** Split "a *b* c" into parts with highlight flags. */
 export function parseMarks(text: string) {

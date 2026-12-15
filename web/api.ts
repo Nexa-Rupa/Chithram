@@ -52,8 +52,17 @@ export const api = {
   },
   avatars: (ownership: 'public' | 'private', cursor?: string) =>
     fetch(`/api/avatars?${new URLSearchParams({ ownership, ...(cursor ? { cursor } : {}) })}`).then((r) => j<{ avatars: AvatarInfo[]; nextCursor: string | null }>(r)),
-  update: (id: string, body: { script?: Script; voice?: VoiceRef; format?: string; look?: string; captions?: string; avatar?: AvatarRef | null }) =>
+  update: (id: string, body: { script?: Script; voice?: VoiceRef; format?: string; look?: string; captions?: string; avatar?: AvatarRef | null; brandColor?: string; transition?: string; platform?: string; quality?: string; length?: number; exactLength?: boolean }) =>
     fetch(`/api/projects/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => j<Project>(r)),
+  upload: (id: string, what: 'logo' | 'image', file: File | null, scene?: number) => {
+    const q = new URLSearchParams(file ? { name: file.name } : { clear: '1' });
+    if (scene !== undefined) q.set('scene', String(scene));
+    if (what === 'logo' && !file) return fetch(`/api/projects/${id}/logo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) }).then((r) => j<Project>(r));
+    return fetch(`/api/projects/${id}/${what}?${q}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file ?? '' }).then((r) => j<Project>(r));
+  },
+  aiTerminal: (id: string, action: 'login' | 'update') =>
+    fetch(`/api/ai/${id}/terminal`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) }).then((r) => j<{ ok: boolean; command: string }>(r)),
+  rewrite: (id: string) => fetch(`/api/projects/${id}/rewrite`, { method: 'POST' }).then((r) => j<Project>(r)),
   render: (id: string) => fetch(`/api/projects/${id}/render`, { method: 'POST' }).then((r) => j<Project>(r)),
   remove: (id: string) => fetch(`/api/projects/${id}`, { method: 'DELETE' }).then((r) => j<{ ok: boolean }>(r)),
 };

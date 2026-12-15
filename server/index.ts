@@ -1,8 +1,9 @@
+import os from 'node:os';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { STYLES, STYLE_FIELDS, CAPTION_STYLES, type AvatarRef, type Project, type Script, type StyleId } from '../shared/types.ts';
+import { PLATFORMS, QUALITIES, isFormat, STYLES, STYLE_FIELDS, STYLE_FX, SILENT_OK, CAPTION_STYLES, TRANSITIONS, type AvatarRef, type Project, type Script, type StyleId } from '../shared/types.ts';
 import { listAvatars } from './avatars.ts';
 import { parseScript, styleRules, templateScript, writeScript } from './script.ts';
 import { importMedia } from './media.ts';
@@ -12,7 +13,8 @@ import { VoiceError, clearVoiceCache, listVoiceLibrary, localPreview, normalizeV
 import type { VoiceCollection } from '../shared/types.ts';
 import { getSecret, secretStatus, setSecret, type SecretName } from './settings.ts';
 import { testAnthropicKey } from './script.ts';
-import { currentWriter, listModels, providersView, setWriter, testProvider, writerLabel } from './ai.ts';
+import { currentWriter, getProvider, listModels, providersView, setWriter, testProvider, writerLabel } from './ai.ts';
+import { spawn } from 'node:child_process';
 import { MEDIA_DIR, produce } from './render.ts';
 import { APP_ROOT, DATA_DIR, PORT } from './paths.ts';
 import { installComponent, setupStatus } from './setup.ts';
@@ -132,6 +134,39 @@ app.post('/api/ai/:id/test', async (req, res) => {
     aiErr(res, e);
   }
 });
+/** The user's own environment, without npm settings from `npm run dev` (they would make "npm install -g" install into this project). */
+const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^npm_/i.test(k)));
+
+/** Open a terminal window for the user to sign in to (or update) a CLI writer. Fixed commands only. */
+app.post('/api/ai/:id/terminal', (req, res) => {
+  const def = getProvider(req.params.id);
+  if (!def || def.kind !== 'cli') return res.status(404).json({ error: 'not a CLI writer' });
+  const cmd = req.body?.action === 'update' ? (def.install?.startsWith('npm install -g ') ? def.install + '@latest' : null) : def.login;
+  if (!cmd) return res.status(400).json({ error: `Update ${def.name} from its website: ${def.install}` });
+  const child =
+    process.platform === 'win32'
+      ? spawn('cmd.exe', ['/c', 'start', '"Chithram"', 'cmd.exe', '/k', cmd], { detached: true, stdio: 'ignore', windowsHide: false, shell: false, windowsVerbatimArguments: true, cwd: os.homedir(), env: cleanEnv() })
+      : spawn(process.platform === 'darwin' ? 'open' : 'x-terminal-emulator', process.platform === 'darwin' ? ['-a', 'Terminal'] : ['-e', cmd], { detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  child.unref();
+  res.json({ ok: true, command: cmd });
+});
+
+/** Write the project's script again with the current AI writer (no template fallback). */
+app.post('/api/projects/:id/rewrite', async (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) return res.status(409).json({ error: 'busy rendering' });
+  try {
+    const r = await writeScript({ style: p.style, topic: p.topic, audience: p.audience, language: p.language, length: p.length }, true);
+    Object.assign(p, { script: r.script, scriptSource: r.source, scriptBy: r.by, scriptNote: undefined, sceneMedia: undefined });
+    save();
+    res.json(p);
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message });
+  }
+});
+
 app.get('/api/settings', (_req, res) => {
   res.json(Object.fromEntries(SECRETS.map((n) => [n, secretStatus(n)])));
 });
@@ -191,6 +226,14 @@ app.get('/api/voices/sarvam/preview', async (req, res) => {
   }
 });
 
+function normalizeColor(v: unknown) {
+  const c = String(v ?? '').trim();
+  return /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : /^#[0-9a-f]{3}$/i.test(c) ? `#${c.slice(1).split('').map((x) => x + x).join('')}`.toLowerCase() : undefined;
+}
+function normalizeTransition(v: unknown) {
+  return TRANSITIONS.find((t) => t.id === v)?.id;
+}
+
 function normalizeAvatar(v: unknown): AvatarRef | null {
   const o = v as Partial<AvatarRef> | null;
   if (!o || typeof o.id !== 'string' || !o.id.trim()) return null;
@@ -221,7 +264,7 @@ app.get('/api/guide/:style', (req, res) => {
   const s = STYLES.find((x) => x.id === req.params.style);
   if (!s) return res.status(404).json({ error: `unknown style. Use one of: ${STYLES.map((x) => x.id).join(', ')}` });
   const example = templateScript({ style: s.id, topic: 'how rainbows form', audience: 'beginners', language: 'English', length: 40 });
-  res.json({ style: s.id, name: s.name, defaultFormat: s.format, rules: styleRules(s.id), fields: STYLE_FIELDS[s.id], exampleScript: example });
+  res.json({ style: s.id, name: s.name, defaultFormat: s.format, rules: styleRules(s.id), fields: STYLE_FIELDS[s.id], fx: STYLE_FX[s.id] ?? null, narrationOptional: SILENT_OK.includes(s.id), transitions: TRANSITIONS.map((t) => t.id), exampleScript: example });
 });
 
 app.post('/api/projects', async (req, res) => {
@@ -235,31 +278,38 @@ app.post('/api/projects', async (req, res) => {
     topic: String(b.topic).slice(0, 300),
     audience: String(b.audience || 'beginners').slice(0, 120),
     language: String(b.language || 'English').slice(0, 40),
-    length: Math.max(20, Math.min(300, Number(b.length) || 60)),
+    length: Math.round(Math.max(3, Math.min(600, Number(b.length) || 60))),
   };
   let script: Script;
   let source: Project['scriptSource'];
   let by: string | undefined;
+  let note: string | undefined;
   if (b.script) {
     try {
-      script = parseScript(b.script, base.topic);
+      script = parseScript(b.script, base.topic, style);
       source = 'ai';
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
     }
-  } else ({ script, source, by } = await writeScript(base));
+  } else ({ script, source, by, note } = await writeScript(base));
   const p: Project = {
     id: randomUUID().slice(0, 8),
     createdAt: Date.now(),
     ...base,
-    format: b.format === '9:16' || b.format === '16:9' ? b.format : STYLES.find((s) => s.id === style)!.format,
+    format: isFormat(b.format) ? b.format : PLATFORMS.find((x) => x.id === b.platform)?.format ?? STYLES.find((s) => s.id === style)!.format,
+    platform: PLATFORMS.some((x) => x.id === b.platform) ? b.platform : undefined,
+    quality: QUALITIES.some((q) => q.id === b.quality) ? b.quality : '1080p',
+    exactLength: !!b.exactLength,
     look: b.look === 'sketch' ? 'sketch' : 'paint',
     captions: CAPTION_STYLES.some((c) => c.id === b.captions) ? b.captions : 'classic',
     voice: normalizeVoice(b.voice),
     avatar: style === 'ugc' ? normalizeAvatar(b.avatar) : null,
+    brandColor: normalizeColor(b.brandColor),
+    transition: normalizeTransition(b.transition),
     script,
     scriptSource: source,
     scriptBy: by,
+    scriptNote: note,
     status: 'draft',
     progress: 0,
   };
@@ -275,17 +325,25 @@ app.patch('/api/projects/:id', (req, res) => {
   const b = req.body ?? {};
   if (b.script) {
     try {
-      p.script = parseScript(b.script, p.script.title);
+      p.script = parseScript(b.script, p.script.title, p.style);
     } catch (e) {
       return res.status(400).json({ error: (e as Error).message });
     }
     if (p.sceneMedia) p.sceneMedia = p.sceneMedia.slice(0, p.script.scenes.length);
   }
   if (b.voice !== undefined) p.voice = normalizeVoice(b.voice);
-  if (b.format) p.format = b.format === '9:16' ? '9:16' : '16:9';
+  if (isFormat(b.format)) p.format = b.format;
+  if (b.platform !== undefined) p.platform = PLATFORMS.some((x) => x.id === b.platform) ? b.platform : undefined;
+  if (QUALITIES.some((q) => q.id === b.quality)) p.quality = b.quality;
+  if (b.length !== undefined && Number(b.length) > 0) {
+    p.length = Math.round(Math.max(3, Math.min(600, Number(b.length))));
+    p.exactLength = b.exactLength ?? true;
+  }
   if (b.look) p.look = b.look === 'sketch' ? 'sketch' : 'paint';
   if (CAPTION_STYLES.some((c) => c.id === b.captions)) p.captions = b.captions;
   if (b.avatar !== undefined) p.avatar = p.style === 'ugc' ? normalizeAvatar(b.avatar) : null;
+  if (b.brandColor !== undefined) p.brandColor = normalizeColor(b.brandColor);
+  if (b.transition !== undefined) p.transition = normalizeTransition(b.transition);
   save();
   res.json(p);
 });
@@ -299,10 +357,50 @@ app.post('/api/projects/:id/render', (req, res) => {
   if (needsVoice && p.voice.provider !== 'local' && !providerStatus()[p.voice.provider])
     return res.status(503).json({ error: `This project uses a ${NAMES[p.voice.provider]} voice. Add your ${NAMES[p.voice.provider]} API key in Settings, or pick a basic voice.` });
   if (p.avatar && !providerStatus().heygen && p.script.scenes.some((_, i) => !p.sceneMedia?.[i]?.video)) return res.status(503).json({ error: 'This reel uses a HeyGen avatar. Add your HeyGen API key in Settings, or switch the presenter to the illustrated creator.' });
-  Object.assign(p, { status: 'queued', progress: 0, message: 'Waiting in queue', videoUrl: undefined, thumbUrl: undefined });
+  Object.assign(p, { status: 'queued', progress: 0, message: 'Waiting in queue', videoUrl: undefined, thumbUrl: undefined, warning: undefined });
   queue.push(p.id);
   save();
   pump();
+  res.json(p);
+});
+
+/** Logo for the project: a URL or local path (AI apps), or the file itself from the app (raw body, ?name=logo.png). */
+app.post('/api/projects/:id/logo', express.raw({ type: () => true, limit: '20mb' }), async (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) return res.status(409).json({ error: 'busy rendering' });
+  const dir = path.join(MEDIA_DIR, p.id);
+  try {
+    const raw = Buffer.isBuffer(req.body) && req.body.length && !req.is('application/json') ? (req.body as Buffer) : null;
+    const b = raw ? {} : Buffer.isBuffer(req.body) ? JSON.parse(req.body.toString('utf8') || '{}') : (req.body ?? {});
+    if (b.clear) p.logo = undefined;
+    else if (raw) p.logo = await importMedia({}, 'image', dir, 'logo', raw, path.extname(String(req.query.name ?? '')));
+    else p.logo = await importMedia({ url: b.url, file: b.path }, 'image', dir, 'logo');
+  } catch (e) {
+    return res.status(400).json({ error: (e as Error).message });
+  }
+  save();
+  res.json(p);
+});
+
+/** A picture for one promo / trailer scene, uploaded from the app (raw body, ?scene=0&name=shot.png). */
+app.post('/api/projects/:id/image', express.raw({ type: () => true, limit: '30mb' }), async (req, res) => {
+  const p = projects.get(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not found' });
+  if (['queued', 'voicing', 'rendering'].includes(p.status)) return res.status(409).json({ error: 'busy rendering' });
+  const i = Number(req.query.scene);
+  if (!Number.isInteger(i) || i < 0 || i >= p.script.scenes.length) return res.status(400).json({ error: `scene must be 0-${p.script.scenes.length - 1}` });
+  p.sceneMedia ??= [];
+  while (p.sceneMedia.length < p.script.scenes.length) p.sceneMedia.push(null);
+  try {
+    const m = { ...(p.sceneMedia[i] ?? {}) };
+    if (req.query.clear) delete m.image;
+    else m.image = await importMedia({}, 'image', path.join(MEDIA_DIR, p.id), `import_${i}_image`, req.body as Buffer, path.extname(String(req.query.name ?? '')));
+    p.sceneMedia[i] = m.audio || m.video || m.image ? m : null;
+  } catch (e) {
+    return res.status(400).json({ error: (e as Error).message });
+  }
+  save();
   res.json(p);
 });
 
@@ -322,6 +420,10 @@ app.post('/api/projects/:id/media', async (req, res) => {
       const m = { ...(p.sceneMedia[i] ?? {}) };
       const dir = path.join(MEDIA_DIR, p.id);
       if (b.audioUrl || b.audioPath) m.audio = await importMedia({ url: b.audioUrl, file: b.audioPath }, 'audio', dir, `import_${i}_audio`);
+      if (b.imageUrl || b.imagePath) {
+        if (p.style !== 'promo' && p.style !== 'trailer') throw new Error('Pictures can only be attached to Product Promo and Cinematic Trailer scenes.');
+        m.image = await importMedia({ url: b.imageUrl, file: b.imagePath }, 'image', dir, `import_${i}_image`);
+      }
       if (b.videoUrl || b.videoPath) {
         if (p.style !== 'ugc') throw new Error('Video clips can only be attached to UGC Reel scenes.');
         m.video = await importMedia({ url: b.videoUrl, file: b.videoPath }, 'video', dir, `import_${i}_video`);
@@ -331,7 +433,7 @@ app.post('/api/projects/:id/media', async (req, res) => {
           .filter((w: { text?: unknown; start?: unknown; end?: unknown }) => typeof w?.text === 'string' && Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)))
           .slice(0, 2000)
           .map((w: { text: string; start: number; end: number }) => ({ text: w.text.slice(0, 60), start: Number(w.start), end: Number(w.end) }));
-      if (!m.audio && !m.video) throw new Error('Give audioUrl/audioPath or videoUrl/videoPath.');
+      if (!m.audio && !m.video && !m.image) throw new Error('Give audioUrl/audioPath, videoUrl/videoPath or imageUrl/imagePath.');
       p.sceneMedia[i] = m;
     }
   } catch (e) {

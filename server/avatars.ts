@@ -77,7 +77,7 @@ export async function avatarClip(audioFile: string, avatarId: string, format: Fo
         type: 'avatar',
         avatar_id: avatarId,
         audio_asset_id: up.data.asset_id,
-        aspect_ratio: format,
+        aspect_ratio: format === '16:9' ? '16:9' : '9:16', // square and 4:5 crop the tall clip
         resolution: '1080p',
         title: `Chithram ${hash}`,
       }),

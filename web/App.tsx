@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CAPTION_STYLES, STYLES, STYLE_FIELDS, type AvatarRef, type CaptionStyle, type CastId, type Project, type Scene, type StyleId, type VoiceRef } from '../shared/types.ts';
+import { CAPTION_STYLES, FORMATS, PLATFORMS, QUALITIES, SILENT_OK, STYLES, STYLE_FIELDS, STYLE_FX, TRANSITIONS, type AvatarRef, type CaptionStyle, type CastId, type Format, type Quality, type Project, type Scene, type StyleId, type VoiceRef } from '../shared/types.ts';
 const defaultFormat = (s: StyleId) => STYLES.find((x) => x.id === s)?.format ?? '16:9';
 import { api, type Meta } from './api.ts';
 import { VoiceButton } from './VoicePicker.tsx';
 import { PresenterField } from './AvatarPicker.tsx';
 import { Settings } from './Settings.tsx';
+import { AiWriter } from './AiWriter.tsx';
 import { Setup } from './Setup.tsx';
 
 const DEFAULT_VOICE: VoiceRef = { provider: 'local', id: 'Microsoft Zira Desktop', name: 'Zira' };
@@ -75,6 +76,17 @@ export function App() {
         }}
       />
     );
+  else if (route.startsWith('/writer'))
+    page = (
+      <div className="page narrow">
+        <p className="eyebrow">Scripts</p>
+        <h1 className="h1-sm">Script writer</h1>
+        <p className="muted">
+          Two ways to get a real script. <strong>1. Ask your AI app</strong> (Claude, Codex, Cursor and others, connected in Settings → Connect your AI): it writes the script and Chithram makes the video. <strong>2. Pick a writer below</strong> so Chithram writes scripts by itself when you use the Create page. Without either, you get a basic English template to edit.
+        </p>
+        <AiWriter onChange={() => api.meta().then(setMeta).catch(() => {})} />
+      </div>
+    );
   else if (route.startsWith('/settings')) page = <Settings onChange={() => api.meta().then(setMeta).catch(() => {})} />;
   else page = <Home meta={meta} />;
 
@@ -82,6 +94,7 @@ export function App() {
     { to: '/', label: 'Home', active: route === '/' },
     { to: '/new', label: 'Create', active: route.startsWith('/new') },
     { to: '/projects', label: 'Projects', active: route.startsWith('/projects') || route.startsWith('/p/') },
+    { to: '/writer', label: 'Script writer', active: route.startsWith('/writer') },
     { to: '/settings', label: 'Settings', active: route.startsWith('/settings') },
   ];
   const premium = [meta?.heygen && 'HeyGen', meta?.sarvam && 'Sarvam', meta?.elevenlabs && 'ElevenLabs'].filter(Boolean) as string[];
@@ -101,10 +114,10 @@ export function App() {
         </nav>
         <div className="side-foot">
           <div className="engine">
-            <div className="engine-dot" data-on={meta?.claude ? '1' : '0'} />
+            <div className="engine-dot" data-on={meta?.writer ? '1' : '0'} />
             <div>
-              <div className="small strong">Scripts</div>
-              <div className="small muted">{meta?.writer ?? <a className="link" href="#/settings">Your AI app, or pick a writer</a>}</div>
+              <div className="small strong">Script writer</div>
+              <div className="small muted">{meta?.writer ? <a className="link" href="#/writer">{meta.writer}</a> : <a className="link" href="#/writer">Not set: template only. Set up</a>}</div>
             </div>
           </div>
           <div className="engine">
@@ -213,11 +226,16 @@ function Create({ meta, initialStyle, initialTopic }: { meta: Meta | null; initi
   const [audience, setAudience] = useState(['cartoon', 'vintage', 'stickman', 'story3d'].includes(initialStyle) ? 'kids aged 8-12' : initialStyle === 'news' ? 'general viewers' : 'beginners');
   const [language, setLanguage] = useState('English');
   const [length, setLength] = useState(60);
-  const [format, setFormat] = useState<'16:9' | '9:16'>(defaultFormat(initialStyle));
+  const [format, setFormat] = useState<Format>(defaultFormat(initialStyle));
+  const [platform, setPlatform] = useState('');
+  const [quality, setQuality] = useState<Quality>('1080p');
+  const [custom, setCustom] = useState(false);
   const [look, setLook] = useState<'paint' | 'sketch'>('sketch');
   const [captions, setCaptions] = useState<CaptionStyle>('classic');
   const [voice, setVoice] = useState<VoiceRef>(DEFAULT_VOICE);
   const [avatar, setAvatar] = useState<AvatarRef | null>(null);
+  const [transition, setTransition] = useState('fade');
+  const [brandColor, setBrandColor] = useState('#7b2ff7');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -226,7 +244,7 @@ function Create({ meta, initialStyle, initialTopic }: { meta: Meta | null; initi
     setBusy(true);
     setErr('');
     try {
-      const p = await api.create({ style, topic, audience, language, length, format, look, captions, voice, avatar: style === 'ugc' ? avatar : null });
+      const p = await api.create({ style, topic, audience, language, length, exactLength: custom, platform: platform || undefined, quality, format, look, captions, voice, avatar: style === 'ugc' ? avatar : null, transition, brandColor: STYLE_FX[style] ? brandColor : undefined });
       go(`/p/${p.id}`);
     } catch (e) {
       setErr((e as Error).message);
@@ -248,7 +266,7 @@ function Create({ meta, initialStyle, initialTopic }: { meta: Meta | null; initi
                 className={style === s.id ? 'on' : ''}
                 onClick={() => {
                   setStyle(s.id);
-                  setFormat(defaultFormat(s.id));
+                  if (!platform) setFormat(defaultFormat(s.id));
                 }}
               >
                 {s.name}
@@ -267,24 +285,59 @@ function Create({ meta, initialStyle, initialTopic }: { meta: Meta | null; initi
             <input value={language} onChange={(e) => setLanguage(e.target.value)} />
           </Field>
         </div>
-        <Field label="Length">
+        <Field label="Length" hint={custom ? 'Exact length: silent scenes stretch to fit, and you get a note if the voice runs long or short.' : 'About this long; the voice decides the exact time.'}>
           <div className="seg">
             {LENGTHS.map((l) => (
-              <button type="button" key={l.s} className={length === l.s ? 'on' : ''} onClick={() => setLength(l.s)}>
+              <button type="button" key={l.s} className={!custom && length === l.s ? 'on' : ''} onClick={() => { setCustom(false); setLength(l.s); }}>
                 {l.label}
               </button>
             ))}
+            <button type="button" className={custom ? 'on' : ''} onClick={() => setCustom(true)}>
+              Exact
+            </button>
+            {custom && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 6 }}>
+                <input type="number" min={3} max={600} value={length} style={{ width: 80 }} onChange={(e) => setLength(Math.max(3, Math.min(600, Number(e.target.value) || 0)))} aria-label="Length in seconds" />
+                <span className="muted small">seconds</span>
+              </label>
+            )}
           </div>
+        </Field>
+        <Field label="Where will you post it?" hint="Sets the size. You can still change the size below.">
+          <select
+            value={platform}
+            onChange={(e) => {
+              setPlatform(e.target.value);
+              const pf = PLATFORMS.find((x) => x.id === e.target.value);
+              setFormat(pf ? pf.format : defaultFormat(style));
+            }}
+          >
+            <option value="">Anywhere (style's usual size)</option>
+            {PLATFORMS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name} · {x.format}{x.note ? ` (${x.note})` : ''}
+              </option>
+            ))}
+          </select>
         </Field>
         <div className="grid2">
           <Field label="Format">
             <div className="seg">
-              {(['16:9', '9:16'] as const).map((f) => (
-                <button type="button" key={f} className={format === f ? 'on' : ''} onClick={() => setFormat(f)}>
-                  {f === '16:9' ? 'Landscape 16:9' : 'Vertical 9:16'}
+              {FORMATS.map((f) => (
+                <button type="button" key={f.id} className={format === f.id ? 'on' : ''} onClick={() => setFormat(f.id)}>
+                  {f.name}
                 </button>
               ))}
             </div>
+          </Field>
+          <Field label="Quality">
+            <select value={quality} onChange={(e) => setQuality(e.target.value as Quality)}>
+              {QUALITIES.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.name}
+                </option>
+              ))}
+            </select>
           </Field>
           {style === 'whiteboard' && (
             <Field label="Board look">
@@ -296,6 +349,20 @@ function Create({ meta, initialStyle, initialTopic }: { meta: Meta | null; initi
                   Paint board
                 </button>
               </div>
+            </Field>
+          )}
+          <Field label="Scene change">
+            <select value={transition} onChange={(e) => setTransition(e.target.value)}>
+              {TRANSITIONS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {STYLE_FX[style] && (
+            <Field label="Brand colour">
+              <input type="color" value={brandColor} onChange={(e) => setBrandColor(e.target.value)} />
             </Field>
           )}
           <Field label="Captions">
@@ -317,6 +384,17 @@ function Create({ meta, initialStyle, initialTopic }: { meta: Meta | null; initi
         <div className="field">
           <span className="field-label">Voice</span>
           <VoiceButton value={voice} meta={meta} onChange={setVoice} />
+        </div>
+        <div className={meta?.writer ? 'muted small' : 'notice small'}>
+          {meta?.writer ? (
+            <>
+              Script written by <strong>{meta.writer}</strong>. <a className="link" href="#/writer">Change</a>
+            </>
+          ) : (
+            <>
+              No script writer is set, so you'll get a basic English template to edit. <a className="link" href="#/writer">Set up a script writer</a>, or ask your AI app to make the video.
+            </>
+          )}
         </div>
         {err && <div className="error">{err}</div>}
         <div className="actions">
@@ -347,6 +425,7 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
   const [p, setP] = useState<(Project & { queuePosition?: number }) | null>(null);
   const [err, setErr] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [rewriting, setRewriting] = useState(false);
   const active = p && ['queued', 'voicing', 'rendering'].includes(p.status);
 
   useEffect(() => {
@@ -372,15 +451,34 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
   };
   const addScene = () => {
     const last = p.script.scenes[p.script.scenes.length - 1];
-    setP({ ...p, script: { ...p.script, scenes: [...p.script.scenes, { ...last, heading: 'New scene', lines: ['New line'], narration: 'Say something here.', say: '' }] } });
+    setP({ ...p, script: { ...p.script, scenes: [...p.script.scenes, { ...last, heading: 'New scene', lines: ['New line'], narration: SILENT_OK.includes(p.style) ? '' : 'Say something here.', say: '' }] } });
     setDirty(true);
   };
   const words = p.script.scenes.reduce((a, s) => a + s.narration.split(/\s+/).filter(Boolean).length, 0);
 
+  async function rewrite() {
+    if (!p) return;
+    if (!meta?.writer) {
+      location.hash = '#/writer';
+      return;
+    }
+    if (dirty && !confirm('Replace your edited script with a new one?')) return;
+    setRewriting(true);
+    setErr('');
+    try {
+      setP(await api.rewrite(p.id));
+      setDirty(false);
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setRewriting(false);
+    }
+  }
+
   async function generate() {
     if (!p) return;
     try {
-      if (dirty) await api.update(p.id, { script: p.script, voice: p.voice, format: p.format, look: p.look, captions: p.captions, avatar: p.avatar ?? null });
+      if (dirty) await api.update(p.id, { script: p.script, voice: p.voice, format: p.format, platform: p.platform ?? '', quality: p.quality, length: p.length, exactLength: p.exactLength, look: p.look, captions: p.captions, avatar: p.avatar ?? null, brandColor: p.brandColor, transition: p.transition });
       setDirty(false);
       setP(await api.render(p.id));
     } catch (e) {
@@ -404,9 +502,15 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
           }}
         />
         <div className="meta-row muted small">
-          <span>{p.style === 'cartoon' ? 'Cartoon Short' : 'Whiteboard Lecture'}</span>·<span>{p.script.scenes.length} scenes</span>·<span>~{Math.round(words / 2.3)}s of speech</span>·
+          <span>{STYLES.find((x) => x.id === p.style)?.name ?? p.style}</span>·<span>{p.script.scenes.length} scenes</span>·<span>~{Math.round(words / 2.3)}s of speech</span>·
           <span className={`src ${p.scriptSource}`}>{p.scriptSource === 'claude' ? `Written by ${p.scriptBy?.split(' · ')[0] ?? 'Claude'}` : p.scriptSource === 'ai' ? 'Written by your AI app' : 'Template draft, edit freely'}</span>
+          {!active && (
+            <button className="btn ghost sm" style={{ marginLeft: 8 }} disabled={rewriting} onClick={rewrite} title={meta?.writer ? `Write the whole script again with ${meta.writer}` : 'Set up a script writer first'}>
+              {rewriting ? 'Writing…' : meta?.writer ? 'Rewrite with AI' : 'Rewrite with AI…'}
+            </button>
+          )}
         </div>
+        {p.scriptNote && <div className="notice small" style={{ marginTop: 8 }}>{p.scriptNote}</div>}
 
         <ol className="scenes">
           {p.script.scenes.map((s, i) => (
@@ -423,7 +527,34 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
                 </div>
                 <label className="mini-label">{STYLE_FIELDS[p.style].lines}</label>
                 <textarea rows={Math.max(1, s.lines.length)} value={s.lines.join('\n')} disabled={!!active} onChange={(e) => setScene(i, { lines: e.target.value.split('\n') })} />
-                <label className="mini-label">Narration</label>
+                {STYLE_FX[p.style] && (
+                  <div className="scene-extra">
+                    <label className="grow">
+                      <span className="mini-label">{STYLE_FX[p.style]!.label}</span>
+                      <select style={{ minWidth: 150 }} value={s.fx ?? STYLE_FX[p.style]!.options[0].id} disabled={!!active} onChange={(e) => setScene(i, { fx: e.target.value })}>
+                        {STYLE_FX[p.style]!.options.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {SILENT_OK.includes(p.style) && (
+                      <label>
+                        <span className="mini-label">Seconds (silent)</span>
+                        <input type="number" min={1} max={30} step={0.5} style={{ width: 90 }} value={s.seconds ?? ''} placeholder="auto" disabled={!!active} onChange={(e) => setScene(i, { seconds: e.target.value ? Number(e.target.value) : undefined })} />
+                      </label>
+                    )}
+                    {(p.style === 'promo' || p.style === 'trailer') && (
+                      <label>
+                        <span className="mini-label">Picture</span>
+                        <input type="file" accept="image/*" disabled={!!active} onChange={async (e) => { const fl = e.target.files?.[0]; if (fl) setP(await api.upload(p.id, 'image', fl, i)); }} />
+                        {p.sceneMedia?.[i]?.image && <span className="muted small">attached</span>}
+                      </label>
+                    )}
+                  </div>
+                )}
+                <label className="mini-label">Narration{SILENT_OK.includes(p.style) ? ' (optional: leave empty for sound effects only)' : ''}</label>
                 <textarea rows={3} value={s.narration} disabled={!!active} onChange={(e) => setScene(i, { narration: e.target.value })} />
                 {STYLE_FIELDS[p.style].code && (
                   <>
@@ -494,20 +625,38 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
             Format
           </div>
           <div className="seg small-seg">
-            {(['16:9', '9:16'] as const).map((f) => (
+            {FORMATS.map((f) => (
               <button
-                key={f}
+                key={f.id}
                 disabled={!!active}
-                className={p.format === f ? 'on' : ''}
+                className={p.format === f.id ? 'on' : ''}
                 onClick={() => {
-                  setP({ ...p, format: f });
+                  setP({ ...p, format: f.id, platform: PLATFORMS.find((x) => x.id === p.platform)?.format === f.id ? p.platform : undefined });
                   setDirty(true);
                 }}
               >
-                {f}
+                {f.id}
               </button>
             ))}
           </div>
+          {p.platform && <div className="muted small" style={{ marginTop: 6 }}>For {PLATFORMS.find((x) => x.id === p.platform)?.name}</div>}
+          <div className="field-label" style={{ marginTop: 14 }}>
+            Length
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="number" min={3} max={600} value={p.length} disabled={!!active} style={{ width: 90 }} aria-label="Length in seconds" onChange={(e) => { setP({ ...p, length: Math.max(3, Math.min(600, Number(e.target.value) || 0)), exactLength: true }); setDirty(true); }} />
+            <span className="muted small">seconds{p.exactLength ? ' (exact)' : ' (about)'}</span>
+          </div>
+          <div className="field-label" style={{ marginTop: 14 }}>
+            Quality
+          </div>
+          <select className="full-select" value={p.quality ?? '1080p'} disabled={!!active} onChange={(e) => { setP({ ...p, quality: e.target.value as Quality }); setDirty(true); }}>
+            {QUALITIES.map((q) => (
+              <option key={q.id} value={q.id}>
+                {q.name}
+              </option>
+            ))}
+          </select>
           {p.style === 'whiteboard' && (
             <>
               <div className="field-label" style={{ marginTop: 14 }}>
@@ -546,6 +695,29 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
               />
             </>
           )}
+          {STYLE_FX[p.style] && (
+            <>
+              <div className="field-label" style={{ marginTop: 14 }}>
+                Logo and brand colour
+              </div>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                {p.logo && <img src={`/media/${p.id}/${p.logo}`} alt="Logo" style={{ width: 44, height: 44, objectFit: 'contain', borderRadius: 8, background: '#fff2' }} />}
+                <input type="file" accept="image/*" disabled={!!active} onChange={async (e) => { const fl = e.target.files?.[0]; if (fl) setP(await api.upload(p.id, 'logo', fl)); }} />
+                {p.logo && !active && <button className="btn ghost small" onClick={async () => setP(await api.upload(p.id, 'logo', null))}>Remove</button>}
+                <input type="color" value={p.brandColor ?? '#7b2ff7'} disabled={!!active} onChange={(e) => { setP({ ...p, brandColor: e.target.value }); setDirty(true); }} />
+              </div>
+            </>
+          )}
+          <div className="field-label" style={{ marginTop: 14 }}>
+            Scene change
+          </div>
+          <select className="full-select" value={p.transition ?? 'cut'} disabled={!!active} onChange={(e) => { setP({ ...p, transition: e.target.value as Project['transition'] }); setDirty(true); }}>
+            {TRANSITIONS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
           <div className="field-label" style={{ marginTop: 14 }}>
             Captions
           </div>
@@ -577,13 +749,29 @@ function Editor({ id, meta }: { id: string; meta: Meta | null }) {
 }
 
 function Preview({ p }: { p: Project & { queuePosition?: number } }) {
-  const vertical = p.format === '9:16';
+  const vertical = p.format !== '16:9';
+  const ratio = { aspectRatio: p.format.replace(':', ' / ') };
   if (p.status === 'done' && p.videoUrl) {
-    return <video key={p.videoUrl} className={`player ${vertical ? 'v' : ''}`} src={p.videoUrl} poster={p.thumbUrl} controls />;
+    return (
+      <>
+        <video key={p.videoUrl} className={`player ${vertical ? 'v' : ''}`} style={ratio} src={p.videoUrl} poster={p.thumbUrl} controls />
+        {p.warning && <div className="error small" style={{ marginTop: 10 }}>{p.warning}</div>}
+        {p.downloads?.length ? (
+          <div className="downloads small" style={{ marginTop: 10, display: 'grid', gap: 6 }}>
+            <div className="muted">Transparent clips for your editor (the preview above shows them on grey):</div>
+            {p.downloads.map((d) => (
+              <a key={d.url} className="link" href={d.url} download>
+                ⬇ {d.label}
+              </a>
+            ))}
+          </div>
+        ) : null}
+      </>
+    );
   }
   const active = ['queued', 'voicing', 'rendering'].includes(p.status);
   return (
-    <div className={`player placeholder ${vertical ? 'v' : ''}`}>
+    <div className={`player placeholder ${vertical ? 'v' : ''}`} style={ratio}>
       {active ? (
         <div className="progress-wrap">
           <div className="progress-label">
@@ -645,7 +833,7 @@ function ProjectGrid({ items, onDelete }: { items: Project[]; onDelete?: (id: st
     <div className="projects">
       {items.map((p) => (
         <div key={p.id} className="project">
-          <a href={`#/p/${p.id}`} className={`thumb ${p.format === '9:16' ? 'v' : ''}`}>
+          <a href={`#/p/${p.id}`} className={`thumb ${p.format !== '16:9' ? 'v' : ''}`}>
             {p.thumbUrl ? <img src={p.thumbUrl} alt="" /> : <span className="thumb-blank">{p.style === 'cartoon' ? 'Cartoon' : 'Lecture'}</span>}
             <span className={`status s-${p.status}`}>
               {STATUS[p.status]}
