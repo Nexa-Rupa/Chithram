@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nexa-rupa.github.io/Chithram/sitemap.xml

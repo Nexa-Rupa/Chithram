@@ -321,3 +321,5 @@ details a { color: var(--gold); }
   html { scroll-behavior: auto; }
   .js .reveal, .js .card, .js .how-step, .js .prompt, .js .install-list li, .js details, .js .ai-col, .js .code-card { opacity: 1; }
 }
+
+.seo-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; color: var(--muted, #aaa); }
