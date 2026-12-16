@@ -12,7 +12,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { API_BASE, APP_ROOT } from './paths.ts';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 const INSTRUCTIONS = `Chithram makes videos on this computer: whiteboard lectures, cartoons, tutorials, stats shorts, data charts, 3D stories, UGC reels, news reels, and motion-design pieces: logo reveals, channel intros and outros, kinetic typography, cinematic trailers, product promos and transparent overlay packs.
 

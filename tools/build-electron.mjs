@@ -1,5 +1,6 @@
 // Bundles the Electron main process and the stdio MCP bridge into dist-electron/.
-// npm packages stay external (they ship in node_modules); our TypeScript is bundled.
+// Plain-JS packages (Claude SDK, MCP SDK, express, zod) are bundled in, so the installer ships far
+// fewer files. Packages with native code, binaries or their own file layout stay in node_modules.
 import { build } from 'esbuild';
 
 const common = {
@@ -7,8 +8,7 @@ const common = {
   platform: 'node',
   format: 'esm',
   target: 'node22',
-  packages: 'external',
-  external: ['electron'],
+  external: ['electron', 'remotion', '@remotion/*', 'react', 'react-dom', 'kokoro-js', '@huggingface/transformers', 'onnxruntime-node', 'onnxruntime-web', 'sharp'],
   sourcemap: true,
   logLevel: 'info',
   // ESM bundles need require() for any CommonJS that esbuild inlines
