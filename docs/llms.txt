@@ -3,7 +3,7 @@
 > Chithram is a free, open-source (MIT) AI video studio for Windows. Your AI app writes the script; Chithram adds natural voices, word-timed captions and animation, and renders an MP4 on your own computer. Nothing is uploaded.
 
 - Website: https://nexa-rupa.github.io/Chithram/
-- Download (Windows installer, version 0.3.0): https://github.com/Nexa-Rupa/Chithram/releases/latest
+- Download (Windows installer, version 0.3.1): https://github.com/Nexa-Rupa/Chithram/releases/latest
 - Source code: https://github.com/Nexa-Rupa/Chithram
 - Price: free. Optional voice services (HeyGen, Sarvam, ElevenLabs) bill you directly if you add their keys.
 
