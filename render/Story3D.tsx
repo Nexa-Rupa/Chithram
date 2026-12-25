@@ -7,7 +7,7 @@ import { SceneTrack, clamp, f, ramp, rnd } from './kit.tsx';
 // 3D Story Short: an original blocky toy world built from CSS 3D boxes, with a
 // slow orbiting camera. Meera, Arjun and Bot as chunky block characters.
 type Setting = NonNullable<RenderScene['setting']>;
-const ROUND = f(`'Baloo 2'`);
+const ROUND = f(`'Baloo Two'`);
 
 function shade(hex: string, k: number) {
   const n = parseInt(hex.slice(1), 16);

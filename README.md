@@ -24,7 +24,7 @@ Chithram turns a topic or a script into a finished MP4 on your computer, with a 
 
 On the Create page, pick where the video will go: **YouTube** (16:9), **YouTube Shorts**, **Instagram Reels** or **TikTok** (9:16), **Instagram feed** (4:5), **Square post** or **LinkedIn** (1:1). You can still change the size. Set a length from 3 seconds to 10 minutes, or an **exact** number of seconds (Chithram fits silent scenes to it and warns when the narration is much longer or shorter), and render at **720p** (fast draft), **1080p** or **4K**. AI apps get the same options: `platform`, `length_seconds` and `quality`.
 
-## 17 styles
+## 31 styles
 
 | | | |
 |---|---|---|
@@ -33,7 +33,12 @@ On the Create page, pick where the video will go: **YouTube** (16:9), **YouTube 
 | <img src="docs/assets/styles/style-stats.png" width="260" /><br /><b>Stats &amp; Top-10</b><br />Bold cards, count-ups and ranked lists | <img src="docs/assets/styles/style-story3d.png" width="260" /><br /><b>3D Story</b><br />Blocky 3D world, moving camera | <img src="docs/assets/styles/style-charts.png" width="260" /><br /><b>Data &amp; Charts</b><br />Bar, line, donut and timeline charts |
 | <img src="docs/assets/styles/style-ugc.png" width="260" /><br /><b>UGC Reel</b><br />A creator talks to camera, with stickers | <img src="docs/assets/styles/style-news.png" width="260" /><br /><b>Regional News Reel</b><br />Breaking headlines in Indian languages | <img src="docs/assets/styles/style-kinetic.png" width="260" /><br /><b>Kinetic Typography</b><br />Every word lands as it is spoken |
 | <img src="docs/assets/styles/style-logo.png" width="260" /><br /><b>Logo Reveal</b><br />8 reveals with a sound sting | <img src="docs/assets/styles/style-intro.png" width="260" /><br /><b>Channel Intro &amp; Outro</b><br />Openers, title cards, end screens | <img src="docs/assets/styles/style-trailer.png" width="260" /><br /><b>Cinematic Trailer</b><br />Letterbox, flares and booms |
-| <img src="docs/assets/styles/style-promo.png" width="260" /><br /><b>Product Promo</b><br />Device mock-ups, clicks and feature cards | <img src="docs/assets/styles/style-overlay.png" width="260" /><br /><b>Overlay Pack</b><br />Transparent lower thirds, callouts and tickers | |
+| <img src="docs/assets/styles/style-promo.png" width="260" /><br /><b>Product Promo</b><br />Device mock-ups, clicks and feature cards | <img src="docs/assets/styles/style-overlay.png" width="260" /><br /><b>Overlay Pack</b><br />Transparent lower thirds, callouts and tickers | <img src="docs/assets/styles/style-isometric.png" width="260" /><br /><b>Isometric Pastel</b><br />Pictures on 3D tiles, pastel colours |
+| <img src="docs/assets/styles/style-flatscience.png" width="260" /><br /><b>Flat-Vector Science</b><br />Space gradients, planets and flat pictures | <img src="docs/assets/styles/style-chalkboard.png" width="260" /><br /><b>Chalkboard Lesson</b><br />Chalk pictures that draw themselves | <img src="docs/assets/styles/style-neon.png" width="260" /><br /><b>Neon Sign at Night</b><br />Glowing tubes on a brick wall |
+| <img src="docs/assets/styles/style-glass.png" width="260" /><br /><b>Glassmorphism</b><br />Frosted panels over drifting colour | <img src="docs/assets/styles/style-clay3d.png" width="260" /><br /><b>Soft 3D Clay</b><br />Puffy pastel objects that bounce | <img src="docs/assets/styles/style-newsprint.png" width="260" /><br /><b>Vintage Newsprint</b><br />Old broadsheet with red pencil marks |
+| <img src="docs/assets/styles/style-claymation.png" width="260" /><br /><b>Claymation Set</b><br />Plasticine models in stop motion | <img src="docs/assets/styles/style-zine.png" width="260" /><br /><b>Punk Zine Collage</b><br />Ransom-note letters, tape and pink ink | <img src="docs/assets/styles/style-isotype.png" width="260" /><br /><b>ISOTYPE Pictograms</b><br />Percentages become rows of figures |
+| <img src="docs/assets/styles/style-bauhaus.png" width="260" /><br /><b>Bauhaus Poster</b><br />Red, blue and yellow geometry | <img src="docs/assets/styles/style-memphis.png" width="260" /><br /><b>Memphis Group</b><br />1980s squiggles and hard shadows | <img src="docs/assets/styles/style-gouache.png" width="260" /><br /><b>Gouache Travel Poster</b><br />Painted skies and poster lettering |
+| <img src="docs/assets/styles/style-tarot.png" width="260" /><br /><b>Tarot Card</b><br />Gold cards dealt on dark velvet |  |  |
 
 ## How it works
 
@@ -109,6 +114,7 @@ Apps that connect by URL can use `http://127.0.0.1:4400/mcp` while Chithram is o
 | `list_styles`, `get_style_guide` | The styles, plus writing rules and an example script for each |
 | `list_voices`, `list_avatars` | Free voices on this PC, plus Sarvam, ElevenLabs and HeyGen voices and HeyGen avatars when keys are saved |
 | `create_video`, `update_video` | Make or change a project from the AI's own script |
+| `use_recording` | Use the user's own narration: hears it, splits it into scenes, and the AI designs the visuals |
 | `attach_scene_media` | Use audio or an avatar clip made elsewhere (a URL or a local file) for one scene |
 | `render_video`, `get_video`, `list_videos` | Render on this PC and get the MP4 path |
 
@@ -128,9 +134,15 @@ You only need this to make videos inside Chithram without an AI app. Open **Scri
 
 Without a writer, Chithram starts from a basic English template that you can edit.
 
+## Use your own recording
+
+Already recorded the narration? On the **Create** page choose **Upload my audio** and add an MP3, M4A, WAV, OGG, a WhatsApp voice note or a phone video (up to 10 minutes). Chithram listens to it on your PC, cuts it into scenes at natural pauses, and your script writer designs the visuals around your exact words. The audio never leaves your computer; only the words go to the script writer you chose. Paste your script too if you have it: it makes the captions exact, and matters most for Indian languages, which the small caption model hears less well.
+
+To replace just one scene's voice, use **Use my own audio for this scene** in the editor. From an AI app, say *"use my recording C:\path\voice.m4a"*.
+
 ## Voices and captions
 
-- **Free natural voices (Kokoro):** 16 English voices (US and UK) that run on your PC. They don't cover Indian languages yet.
+- **Free natural voices (Kokoro):** 16 English voices (US and UK) that run on your PC. Once installed, new videos start with one. They don't cover Indian languages yet, and Chithram warns you when a voice can't speak your video's language.
 - **Windows voices:** the voices built into Windows.
 - **Exact captions (whisper.cpp):** when a voice gives no word timings, Chithram listens to the audio on your PC and times every caption word. Set `CHITHRAM_WHISPER=0` to use estimated timing instead.
 - **Optional keys:** **Sarvam** (Indian voices in 11 languages), **ElevenLabs** (your own and community voices) and **HeyGen** (voices, plus avatars for UGC reels). Each service bills you directly. Keys are encrypted (AES-256-GCM) and stored only on your PC.
@@ -172,6 +184,6 @@ To build the installer, run `npm run dist`. Pushing a `v*` tag makes GitHub Acti
 | Web UI | `web/` (Vite + React) |
 | Website | `docs/` |
 
-**Adding a style:** add its id to `StyleId`, `STYLES` and `STYLE_FIELDS` in `shared/types.ts`; write `render/<Style>.tsx` and register it in `render/Root.tsx`; then add its writing rules to `STYLE_RULES` in `server/script.ts`.
+**Adding a style:** add its id to `StyleId`, `STYLES` and `STYLE_FIELDS` in `shared/types.ts`; write `render/<Style>.tsx` and register it in `render/Root.tsx`; then add its writing rules to `STYLE_RULES` in `server/script.ts`. For another picture-and-text look like Neon or Bauhaus, write a skin for the shared layouts in `render/art/` instead, and add its id to `ART_STYLES`.
 
 `npm run dev` restarts the API whenever a server file changes, which stops any render in progress.

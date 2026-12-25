@@ -1,6 +1,11 @@
 // Shared between the API server, the web app and the Remotion engines.
 
-export type StyleId = 'whiteboard' | 'cartoon' | 'tutorial' | 'collage' | 'vintage' | 'news' | 'stickman' | 'stats' | 'story3d' | 'charts' | 'ugc' | 'logo' | 'intro' | 'kinetic' | 'trailer' | 'promo' | 'overlay';
+export type StyleId = 'whiteboard' | 'cartoon' | 'tutorial' | 'collage' | 'vintage' | 'news' | 'stickman' | 'stats' | 'story3d' | 'charts' | 'ugc' | 'logo' | 'intro' | 'kinetic' | 'trailer' | 'promo' | 'overlay' | ArtStyleId;
+
+/** Illustrated explainer styles: they share pictures and layouts (render/art) and differ in material and motion. */
+export const ART_STYLES = ['isometric', 'flatscience', 'chalkboard', 'neon', 'glass', 'clay3d', 'newsprint', 'claymation', 'zine', 'isotype', 'bauhaus', 'memphis', 'gouache', 'tarot'] as const;
+export type ArtStyleId = (typeof ART_STYLES)[number];
+export const isArtStyle = (s: StyleId): s is ArtStyleId => (ART_STYLES as readonly string[]).includes(s);
 
 /** How one scene hands over to the next. 'cut' keeps each style's own entrance. */
 export type Transition = 'cut' | 'fade' | 'slide' | 'zoom' | 'whip' | 'flash' | 'glitch' | 'iris' | 'wipe';
@@ -162,7 +167,12 @@ export interface SceneMedia {
   /** Promo / trailer: a picture for this scene. */
   image?: string;
   words?: Word[];
+  /** Part of one continuous recording: the next scene follows without an added pause. */
+  tight?: boolean;
 }
+
+/** Styles made of short graphics, with no narration to replace. */
+export const NO_RECORDING: StyleId[] = ['logo', 'intro', 'overlay'];
 
 export interface AvatarRef {
   id: string; // HeyGen avatar look id
@@ -198,6 +208,8 @@ export interface Project {
   avatar?: AvatarRef | null;
   /** Audio / avatar clips an AI app made elsewhere (e.g. with the HeyGen connector), per scene. File names in the project's media folder. */
   sceneMedia?: (SceneMedia | null)[];
+  /** Narrated by the user's own recording, cut into the scenes above. */
+  recording?: { name: string; duration: number };
   script: Script;
   scriptSource: 'claude' | 'template' | 'ai';
   /** which AI wrote it inside Chithram, e.g. "Codex" */
@@ -245,12 +257,40 @@ export const STYLES: {
   { id: 'trailer', name: 'Cinematic Trailer', tagline: 'Letterbox, light leaks, lens flares, deep booms and big serif titles. Movie-trailer feel.', ready: true, format: '16:9' },
   { id: 'promo', name: 'Product Promo', tagline: 'Device mock-ups, cursor clicks, feature cards, testimonials and a call to action.', ready: true, format: '16:9' },
   { id: 'overlay', name: 'Overlay Pack', tagline: 'Lower thirds, callouts, tickers and subscribe pop-ups with a transparent background for your editor.', ready: true, format: '16:9' },
+  { id: 'isometric', name: 'Isometric Pastel', tagline: 'Pictures stand on 3D tiles over a pastel isometric floor. Great for processes and tech.', ready: true, format: '16:9' },
+  { id: 'flatscience', name: 'Flat-Vector Science', tagline: 'Deep space gradients, planets and round flat pictures with crescent shadows.', ready: true, format: '16:9' },
+  { id: 'chalkboard', name: 'Chalkboard Lesson', tagline: 'Chalk pictures and handwriting draw themselves on a dusty green board.', ready: true, format: '16:9' },
+  { id: 'neon', name: 'Neon Sign at Night', tagline: 'Glowing glass-tube pictures flicker on over wet brick and pavement.', ready: true, format: '9:16' },
+  { id: 'glass', name: 'Glassmorphism', tagline: 'Frosted glass panels over drifting colour. Made for apps, SaaS and AI topics.', ready: true, format: '16:9' },
+  { id: 'clay3d', name: 'Soft 3D Clay', tagline: 'Puffy pastel objects that bounce and squash, with soft light and rounded cards.', ready: true, format: '9:16' },
+  { id: 'newsprint', name: 'Vintage Newsprint', tagline: 'An old broadsheet: engraved halftone pictures, ruled columns and red pencil marks.', ready: true, format: '16:9' },
+  { id: 'claymation', name: 'Claymation Set', tagline: 'Lumpy plasticine models on a tabletop set, moving in 12-a-second stop motion.', ready: true, format: '16:9' },
+  { id: 'zine', name: 'Punk Zine Collage', tagline: 'Ransom-note letters, photocopied cut-outs, tape and hot pink ink in jumpy stop motion.', ready: true, format: '9:16' },
+  { id: 'isotype', name: 'ISOTYPE Pictograms', tagline: 'Flat pictograms that count: percentages become rows of repeated figures.', ready: true, format: '16:9' },
+  { id: 'bauhaus', name: 'Bauhaus Poster', tagline: 'Red, blue and yellow geometry on aged paper with strict ruled layouts.', ready: true, format: '16:9' },
+  { id: 'memphis', name: 'Memphis Group', tagline: '1980s pastel, squiggles, thick outlines and hard shadows with springy motion.', ready: true, format: '9:16' },
+  { id: 'gouache', name: 'Gouache Travel Poster', tagline: 'Painted skies and hills with dry-brush edges and bold poster lettering.', ready: true, format: '16:9' },
+  { id: 'tarot', name: 'Tarot Card', tagline: 'Gold-foil cards are dealt and flipped on dark velvet, one idea per card.', ready: true, format: '9:16' },
 ];
 
 /** Styles that open straight into the first scene (no title card). */
 export const NO_TITLE: StyleId[] = ['logo', 'intro', 'kinetic', 'overlay', 'promo', 'trailer'];
 /** Styles where narration is optional (silent scenes use "seconds"). */
 export const SILENT_OK: StyleId[] = ['logo', 'intro', 'trailer', 'overlay', 'promo'];
+
+const ART_LAYOUTS = {
+  label: 'Layout',
+  options: [
+    { id: 'auto', name: 'Automatic', seconds: 5 },
+    { id: 'hero', name: 'One big picture', seconds: 5 },
+    { id: 'cards', name: 'Picture cards', seconds: 5 },
+    { id: 'flow', name: 'Steps with arrows', seconds: 5 },
+    { id: 'compare', name: 'Side by side', seconds: 5 },
+    { id: 'number', name: 'Big number', seconds: 5 },
+    { id: 'hub', name: 'Hub and parts', seconds: 5 },
+  ],
+};
+const forArt = <T,>(v: T) => Object.fromEntries(ART_STYLES.map((s) => [s, v])) as Record<ArtStyleId, T>;
 
 /** Per-scene effects for the new styles: what "fx" can be. The first one is the default. */
 export const STYLE_FX: Partial<Record<StyleId, { label: string; options: { id: string; name: string; seconds: number }[] }>> = {
@@ -318,6 +358,7 @@ export const STYLE_FX: Partial<Record<StyleId, { label: string; options: { id: s
       { id: 'social', name: 'Social handle', seconds: 4 },
     ],
   },
+  ...forArt(ART_LAYOUTS),
 };
 
 /** The fx a scene uses (falls back to the style's default). */
@@ -351,4 +392,5 @@ export const STYLE_FIELDS: Record<StyleId, { lines: string; say: string | null; 
   trailer: { lines: 'On-screen phrases, one per line', say: 'Small text, e.g. COMING SOON or a date', speaker: null, setting: false, code: false },
   promo: { lines: 'Features, UI items or the stat · wrap a word in *stars* to highlight it', say: 'Quote, button text or URL', speaker: null, setting: false, code: false },
   overlay: { lines: 'Second line (title, ticker items, callout text)', say: 'Handle or small label (optional)', speaker: null, setting: false, code: false },
+  ...forArt({ lines: 'Items · start one with a picture name to choose its picture, e.g. "[sun] Light hits the leaf" · wrap a word in *stars* to highlight it', say: 'Small tag above the heading (leave empty for none)', speaker: null, setting: false, code: false }),
 };

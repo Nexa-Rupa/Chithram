@@ -22,23 +22,31 @@ foreach ($item in $job.items) {
 $s.Dispose()
 `;
 
-export async function listVoices(): Promise<string[]> {
+export interface BuiltInVoice {
+  name: string;
+  locale?: string;
+}
+
+export async function listVoices(): Promise<BuiltInVoice[]> {
   if (process.platform === 'darwin') {
     const { stdout } = await run('say', ['-v', '?']);
     // "Samantha            en_US    # Hello! My name is Samantha."
     const rows = stdout.split(/\r?\n/).map((l) => /^(.+?)\s+([a-z]{2,3}[_-][A-Za-z0-9]+)\s+#/.exec(l)).filter(Boolean) as RegExpExecArray[];
-    return rows.sort((a, b) => Number(b[2].startsWith('en')) - Number(a[2].startsWith('en'))).map((m) => m[1].trim());
+    return rows.sort((a, b) => Number(b[2].startsWith('en')) - Number(a[2].startsWith('en'))).map((m) => ({ name: m[1].trim(), locale: m[2].replace('_', '-') }));
   }
   if (process.platform !== 'win32') {
     const { stdout } = await run('espeak-ng', ['--voices']);
     // " 5  en-us           --/M      English_(America)  gmw/en-US"
-    return stdout.split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)[1]).filter(Boolean);
+    return stdout.split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)[1]).filter(Boolean).map((name) => ({ name, locale: name }));
   }
   const { stdout } = await run('powershell.exe', [
     '-NoProfile', '-Command',
-    'Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | % { $_.VoiceInfo.Name }',
+    'Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | % { $_.VoiceInfo.Name + [char]124 + $_.VoiceInfo.Culture }',
   ]);
-  return stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  return stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((s) => {
+    const [name, locale] = s.split('|');
+    return { name, locale: locale || undefined };
+  });
 }
 
 export async function speakAll(items: { text: string; out: string }[], voice: string, workDir: string) {

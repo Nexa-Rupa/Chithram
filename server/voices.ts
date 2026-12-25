@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { VoiceCollection, VoiceInfo, VoiceProvider, VoiceRef, Word } from '../shared/types.ts';
+import { languageCode } from '../shared/voice.ts';
 import { getSecret } from './settings.ts';
-import { listVoices as listSapi, speakAll as sapiSpeakAll, wavDuration } from './tts.ts';
-import { isKokoro, kokoroSpeakAll, kokoroVoices } from './kokoro.ts';
+import { type BuiltInVoice, listVoices as listSapi, speakAll as sapiSpeakAll, wavDuration } from './tts.ts';
+import { isKokoro, kokoroInstalled, kokoroSpeakAll, kokoroVoices } from './kokoro.ts';
 
 // ---------------------------------------------------------------------------
 // Voice providers. Each one turns text into an audio file + duration
@@ -56,19 +57,6 @@ export function requireKey(p: Exclude<VoiceProvider, 'local'>) {
   const key = getSecret(p);
   if (!key) throw new VoiceError(`${NAMES[p]} voices are off. Add your ${NAMES[p]} API key in Settings.`, 503);
   return key;
-}
-
-/** Free-text language ("Telugu", "te", "te-IN") -> ISO 639-1 code. */
-const LANG: Record<string, string> = {
-  english: 'en', hindi: 'hi', telugu: 'te', tamil: 'ta', kannada: 'kn', malayalam: 'ml', marathi: 'mr', bengali: 'bn', gujarati: 'gu', punjabi: 'pa', odia: 'od', oriya: 'od', urdu: 'ur',
-  spanish: 'es', french: 'fr', german: 'de', arabic: 'ar', japanese: 'ja', chinese: 'zh', portuguese: 'pt', italian: 'it', korean: 'ko',
-};
-export function languageCode(language?: string) {
-  if (!language) return undefined;
-  const l = language.trim().toLowerCase();
-  if (/^[a-z]{2}$/.test(l)) return l;
-  if (/^[a-z]{2}-/i.test(l)) return l.slice(0, 2);
-  return LANG[l];
 }
 
 /** Join PCM WAV buffers that share one format. */
@@ -445,14 +433,15 @@ export async function listVoiceLibrary(q: VoiceQuery): Promise<{ voices: VoiceIn
       requireKey('elevenlabs');
       return elevenList(q);
     default: {
-      const names = await cached('sapi', 3600_000, () => listSapi().catch(() => [] as string[]));
-      const lang = (q.language || '').toLowerCase();
-      const natural = !lang || lang.startsWith('en') ? kokoroVoices(q.query) : [];
+      const builtIn = await cached('sapi', 3600_000, () => listSapi().catch(() => [] as BuiltInVoice[]));
+      const lang = q.language ? languageCode(q.language) ?? q.language.toLowerCase() : '';
+      const natural = !lang || lang === 'en' ? kokoroVoices(q.query) : [];
       const voices = [
         ...natural,
-        ...names
-          .filter((n) => !q.query || n.toLowerCase().includes(q.query.toLowerCase()))
-          .map<VoiceInfo>((n) => ({ provider: 'local', id: n, name: n.replace(/^Microsoft\s+|\s+Desktop$/g, ''), language: 'en', collection: 'local', previewUrl: `/api/voices/local/preview?id=${encodeURIComponent(n)}` })),
+        ...builtIn
+          .filter((b) => !q.query || b.name.toLowerCase().includes(q.query.toLowerCase()))
+          .filter((b) => !lang || !b.locale || languageCode(b.locale) === lang)
+          .map<VoiceInfo>(({ name: n, locale }) => ({ provider: 'local', id: n, name: n.replace(/^Microsoft\s+|\s+Desktop$/g, ''), language: languageCode(locale), locale, collection: 'local', previewUrl: `/api/voices/local/preview?id=${encodeURIComponent(n)}` })),
       ];
       return { voices, nextCursor: null };
     }
@@ -494,9 +483,17 @@ export async function localPreview(voiceId: string, dir: string) {
   return file;
 }
 
+/** The voice for a new video when nobody picked one: a free natural voice once it's installed, else the computer's own. */
+export function defaultVoice(): VoiceRef {
+  if (!kokoroInstalled()) return normalizeVoice(undefined);
+  const { provider, id, name, language } = kokoroVoices()[0];
+  return { provider, id, name, language };
+}
+
 export function normalizeVoice(v: unknown): VoiceRef {
-  if (v && typeof v === 'object' && 'provider' in v && 'id' in v) {
+  if (v && typeof v === 'object') {
     const o = v as VoiceRef;
+    if (!o.id) return defaultVoice();
     const provider: VoiceProvider = (['heygen', 'sarvam', 'elevenlabs'] as const).includes(o.provider as never) ? o.provider : 'local';
     return {
       provider,

@@ -8,6 +8,19 @@ export interface Meta {
   sarvam: boolean;
   elevenlabs: boolean;
   localVoices: boolean;
+  /** How many free natural voices are installed (0 = not downloaded yet). */
+  naturalVoices: number;
+  /** The voice a new video starts with. */
+  defaultVoice: VoiceRef;
+}
+
+export interface RecordingInfo {
+  id: string;
+  name: string;
+  duration: number;
+  state: 'ready' | 'listening' | 'done' | 'error';
+  message?: string;
+  scenes?: { narration: string; seconds: number }[];
 }
 
 async function j<T>(res: Response): Promise<T> {
@@ -52,8 +65,15 @@ export const api = {
   },
   avatars: (ownership: 'public' | 'private', cursor?: string) =>
     fetch(`/api/avatars?${new URLSearchParams({ ownership, ...(cursor ? { cursor } : {}) })}`).then((r) => j<{ avatars: AvatarInfo[]; nextCursor: string | null }>(r)),
-  update: (id: string, body: { script?: Script; voice?: VoiceRef; format?: string; look?: string; captions?: string; avatar?: AvatarRef | null; brandColor?: string; transition?: string; platform?: string; quality?: string; length?: number; exactLength?: boolean }) =>
+  update: (id: string, body: { script?: Script; order?: (number | null)[]; voice?: VoiceRef; format?: string; look?: string; captions?: string; avatar?: AvatarRef | null; brandColor?: string; transition?: string; platform?: string; quality?: string; length?: number; exactLength?: boolean }) =>
     fetch(`/api/projects/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => j<Project>(r)),
+  uploadRecording: (file: File) =>
+    fetch(`/api/recordings?${new URLSearchParams({ name: file.name })}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => j<RecordingInfo>(r)),
+  listen: (id: string, language: string, script: string) =>
+    fetch(`/api/recordings/${id}/listen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language, script }) }).then((r) => j<RecordingInfo>(r)),
+  recording: (id: string) => fetch(`/api/recordings/${id}`).then((r) => j<RecordingInfo>(r)),
+  sceneAudio: (id: string, scene: number, file: File | null) =>
+    fetch(`/api/projects/${id}/audio?${new URLSearchParams({ scene: String(scene), ...(file ? { name: file.name } : { clear: '1' }) })}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file ?? '' }).then((r) => j<Project>(r)),
   upload: (id: string, what: 'logo' | 'image', file: File | null, scene?: number) => {
     const q = new URLSearchParams(file ? { name: file.name } : { clear: '1' });
     if (scene !== undefined) q.set('scene', String(scene));

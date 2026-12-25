@@ -24,7 +24,7 @@ export async function mediaDuration(file: string) {
   return r.durationInSeconds;
 }
 import { avatarClip } from './avatars.ts';
-import { whisperEnabled, wordTimes } from './whisper.ts';
+import { align, whisperEnabled, wordTimes } from './whisper.ts';
 
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 // Desktop builds ship a pre-built Remotion bundle; dev bundles on first render.
@@ -62,7 +62,7 @@ function getBundle() {
   return bundlePromise;
 }
 
-const ACCENTS: Record<StyleId, string> = { whiteboard: '#E4572E', cartoon: '#7C4DFF', tutorial: '#4F8CFF', collage: '#D2342B', vintage: '#141110', news: '#E11D2E', stickman: '#F25C54', stats: '#FF4D2E', story3d: '#FF7A59', charts: '#3D5AFE', ugc: '#FF2D55', logo: '#7B2FF7', intro: '#7B2FF7', kinetic: '#FF4D2E', trailer: '#C9A227', promo: '#5B5BF7', overlay: '#7B2FF7' };
+const ACCENTS: Record<StyleId, string> = { whiteboard: '#E4572E', cartoon: '#7C4DFF', tutorial: '#4F8CFF', collage: '#D2342B', vintage: '#141110', news: '#E11D2E', stickman: '#F25C54', stats: '#FF4D2E', story3d: '#FF7A59', charts: '#3D5AFE', ugc: '#FF2D55', logo: '#7B2FF7', intro: '#7B2FF7', kinetic: '#FF4D2E', trailer: '#C9A227', promo: '#5B5BF7', overlay: '#7B2FF7', isometric: '#F2785C', flatscience: '#FF8A5B', chalkboard: '#FFE28A', neon: '#FF3D8B', glass: '#7C5CFF', clay3d: '#FF7FA8', newsprint: '#C5281C', claymation: '#E2472F', zine: '#FF2E88', isotype: '#C2351F', bauhaus: '#D8351E', memphis: '#5B4BFF', gouache: '#C94A2B', tarot: '#D9B45A' };
 
 /** Run the FFmpeg that ships with Remotion. */
 async function ffmpeg(args: string[]) {
@@ -100,7 +100,10 @@ export async function produce(p: Project, publicBase: string, update: (patch: Pa
     if (!m?.audio && !m?.video) continue;
     if (speech[i]) continue;
     const file = path.join(dir, (m.audio || m.video)!);
-    speech[i] = { file, duration: await mediaDuration(file), words: m.words };
+    // the user may have corrected what was heard: caption the script's words at the heard times
+    const said = p.script.scenes[i].narration;
+    const words = p.recording && m.words?.length && said.trim() !== m.words.map((w) => w.text).join(' ') ? align(said, m.words) : m.words;
+    speech[i] = { file, duration: await mediaDuration(file), words };
   }
 
   // 1a) Caption timing: voices without word timestamps get them from whisper.cpp, on this computer.
@@ -128,7 +131,7 @@ export async function produce(p: Project, publicBase: string, update: (patch: Pa
       imageUrl: media[i]?.image ? url(media[i]!.image!) : undefined,
       words: sp?.words,
       // short breath after each scene so the board can settle; silent scenes use their hold time
-      durationInFrames: Math.ceil((sp ? Math.max(sp.duration + 0.7, SILENT_OK.includes(p.style) ? hold * 0.6 : 0) : hold) * FPS),
+      durationInFrames: sp && media[i]?.tight ? Math.max(1, Math.round(sp.duration * FPS)) : Math.ceil((sp ? Math.max(sp.duration + 0.7, SILENT_OK.includes(p.style) ? hold * 0.6 : 0) : hold) * FPS),
     };
   });
 
@@ -137,7 +140,7 @@ export async function produce(p: Project, publicBase: string, update: (patch: Pa
   const titleF = NO_TITLE.includes(p.style) ? 0 : 60;
   const total = () => titleF + scenes.reduce((a, s) => a + s.durationInFrames, 0);
   const target = Math.round(p.length * FPS);
-  if (p.exactLength) {
+  if (p.exactLength && !p.recording) {
     const silentIdx = scenes.map((_, i) => i).filter((i) => !speech[i]);
     const free = silentIdx.filter((i) => !p.script.scenes[i].seconds);
     const flex = free.length ? free : silentIdx;
@@ -155,7 +158,7 @@ export async function produce(p: Project, publicBase: string, update: (patch: Pa
   const got = total() / FPS;
   const off = got - p.length;
   const warning =
-    Math.abs(off) > Math.max(p.exactLength ? 3 : 8, p.length * (p.exactLength ? 0.1 : 0.25))
+    !p.recording && Math.abs(off) > Math.max(p.exactLength ? 3 : 8, p.length * (p.exactLength ? 0.1 : 0.25))
       ? `The video is ${Math.round(got)} s; you asked for ${p.length} s. ${off > 0 ? 'Shorten the narration (about ' + Math.round(off * 2.3) + ' fewer words) or remove a scene.' : 'Add narration (about ' + Math.round(-off * 2.3) + ' more words) or another scene.'}`
       : undefined;
 

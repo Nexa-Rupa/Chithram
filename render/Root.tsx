@@ -3,7 +3,7 @@ import { AbsoluteFill, Composition, Sequence, useVideoConfig, type CalculateMeta
 import { loadFont as loadPoppins } from '@remotion/google-fonts/Poppins';
 import { loadFont as loadKalam } from '@remotion/google-fonts/Kalam';
 import { loadFont as loadBaloo } from '@remotion/google-fonts/Baloo2';
-import type { CastId, StyleId, VideoProps } from '../shared/types.ts';
+import { ART_STYLES, type CastId, type StyleId, type VideoProps } from '../shared/types.ts';
 import { CaptionCtx, titleFrames } from './common.tsx';
 import { WhiteboardVideo } from './Whiteboard.tsx';
 import { CartoonVideo } from './Cartoon.tsx';
@@ -22,6 +22,14 @@ import { KineticVideo } from './Kinetic.tsx';
 import { TrailerVideo } from './Trailer.tsx';
 import { PromoVideo } from './Promo.tsx';
 import { OverlayVideo } from './Overlay.tsx';
+import { Clay3DVideo, ClaymationVideo, FlatScienceVideo, GlassVideo, IsometricVideo, NeonVideo } from './art/solid.tsx';
+import { BauhausVideo, ChalkboardVideo, GouacheVideo, IsotypeVideo, MemphisVideo, NewsprintVideo, TarotVideo, ZineVideo } from './art/print.tsx';
+import { loadFont as loadTilt } from '@remotion/google-fonts/TiltNeon';
+import { loadFont as loadFraktur } from '@remotion/google-fonts/UnifrakturMaguntia';
+import { loadFont as loadPlayfair } from '@remotion/google-fonts/PlayfairDisplay';
+import { loadFont as loadJost } from '@remotion/google-fonts/Jost';
+import { loadFont as loadJosefin } from '@remotion/google-fonts/JosefinSans';
+import { loadFont as loadMarker } from '@remotion/google-fonts/PermanentMarker';
 import { loadFont as loadSyne } from '@remotion/google-fonts/Syne';
 import { loadFont as loadGrotesk } from '@remotion/google-fonts/SpaceGrotesk';
 import { loadFont as loadArchivo } from '@remotion/google-fonts/ArchivoBlack';
@@ -52,15 +60,21 @@ loadSyne('normal', { weights: ['700', '800'], subsets: ['latin'] });
 loadGrotesk('normal', { weights: ['500', '600', '700'], subsets: ['latin'] });
 loadArchivo('normal', { weights: ['400'], subsets: ['latin'] });
 loadCinzel('normal', { weights: ['400', '700', '900'], subsets: ['latin'] });
+loadTilt('normal', { weights: ['400'], subsets: ['latin'] });
+loadFraktur('normal', { weights: ['400'], subsets: ['latin'] });
+loadPlayfair('normal', { weights: ['700', '900'], subsets: ['latin'] });
+loadJost('normal', { weights: ['600', '700', '800'], subsets: ['latin'] });
+loadJosefin('normal', { weights: ['700'], subsets: ['latin'] });
+loadMarker('normal', { weights: ['400'], subsets: ['latin'] });
 
-const ENGINES = { whiteboard: WhiteboardVideo, cartoon: CartoonVideo, tutorial: TutorialVideo, collage: CollageVideo, vintage: VintageVideo, news: NewsVideo, stickman: StickmanVideo, stats: StatsVideo, story3d: Story3DVideo, charts: DataChartsVideo, ugc: UgcVideo, logo: LogoVideo, intro: IntroVideo, kinetic: KineticVideo, trailer: TrailerVideo, promo: PromoVideo, overlay: OverlayVideo };
+const ENGINES = { whiteboard: WhiteboardVideo, cartoon: CartoonVideo, tutorial: TutorialVideo, collage: CollageVideo, vintage: VintageVideo, news: NewsVideo, stickman: StickmanVideo, stats: StatsVideo, story3d: Story3DVideo, charts: DataChartsVideo, ugc: UgcVideo, logo: LogoVideo, intro: IntroVideo, kinetic: KineticVideo, trailer: TrailerVideo, promo: PromoVideo, overlay: OverlayVideo, isometric: IsometricVideo, flatscience: FlatScienceVideo, chalkboard: ChalkboardVideo, neon: NeonVideo, glass: GlassVideo, clay3d: Clay3DVideo, newsprint: NewsprintVideo, claymation: ClaymationVideo, zine: ZineVideo, isotype: IsotypeVideo, bauhaus: BauhausVideo, memphis: MemphisVideo, gouache: GouacheVideo, tarot: TarotVideo } satisfies Record<StyleId, React.FC<VideoProps>>;
 
 /** Square and 4:5: the styles lay out on a larger canvas of the same shape, then it is scaled
  * down to the real frame, so their wide or tall layouts have the room they were designed for. */
 // "wide" styles use their landscape layout on a 1440-wide canvas; the rest use their vertical layout.
 const WIDE: Partial<Record<VideoProps['format'], StyleId[]>> = {
-  '1:1': ['vintage', 'news', 'stats', 'story3d', 'charts', 'intro', 'promo', 'collage'],
-  '4:5': ['news', 'stats', 'story3d', 'charts', 'intro', 'promo', 'collage'],
+  '1:1': ['vintage', 'news', 'stats', 'story3d', 'charts', 'intro', 'promo', 'collage', ...ART_STYLES],
+  '4:5': ['news', 'stats', 'story3d', 'charts', 'intro', 'promo', 'collage', ...ART_STYLES],
 };
 const DESIGN: Partial<Record<VideoProps['format'], [number, number]>> = { '1:1': [1440, 1440], '4:5': [1440, 1800] };
 

@@ -3,15 +3,15 @@
 > Chithram is a free, open-source (MIT) AI video studio for Windows. Your AI app writes the script; Chithram adds natural voices, word-timed captions and animation, and renders an MP4 on your own computer. Nothing is uploaded.
 
 - Website: https://nexa-rupa.github.io/Chithram/
-- Download (Windows installer, version 0.3.1): https://github.com/Nexa-Rupa/Chithram/releases/latest
+- Download (Windows installer, version 0.4.0): https://github.com/Nexa-Rupa/Chithram/releases/latest
 - Source code: https://github.com/Nexa-Rupa/Chithram
 - Price: free. Optional voice services (HeyGen, Sarvam, ElevenLabs) bill you directly if you add their keys.
 
 ## How it works
 
 1. Connect your AI app to Chithram over MCP (Claude Desktop, Claude Code, Codex, Cursor, Antigravity, OpenCode, VS Code or any MCP app), or use Chithram's own Create page.
-2. The AI writes a scene-by-scene script in one of 17 styles.
-3. Chithram voices it (16 free Kokoro voices on your PC, or Sarvam for 11 Indian languages, ElevenLabs or HeyGen) and times every caption word with whisper.cpp.
+2. The AI writes a scene-by-scene script in one of 31 styles.
+3. Chithram voices it (16 free Kokoro voices on your PC, or Sarvam for 11 Indian languages, ElevenLabs or HeyGen) and times every caption word with whisper.cpp. Or upload your own recording (up to 10 minutes): Chithram hears the words on your PC, splits it into scenes and designs the visuals around them.
 4. Chithram renders the MP4 on your PC with Remotion.
 
 ## Styles
@@ -33,6 +33,20 @@
 - Cinematic Trailer: Letterbox, light leaks, flares, deep booms and big metallic titles.
 - Product Promo: Launch video with a laptop or phone mock-up, cursor clicks, feature cards and a call to action.
 - Overlay Pack: Lower thirds, callouts, subscribe button, ticker and titles as transparent clips for any editor.
+- Isometric Pastel: Pictures stand on 3D tiles over a pastel isometric floor. Great for processes and tech.
+- Flat-Vector Science: Deep space gradients, planets and round flat pictures with crescent shadows.
+- Chalkboard Lesson: Chalk pictures and handwriting draw themselves on a dusty green board.
+- Neon Sign at Night: Glowing glass-tube pictures flicker on over wet brick and pavement.
+- Glassmorphism: Frosted glass panels over drifting colour. Made for apps, SaaS and AI topics.
+- Soft 3D Clay: Puffy pastel objects that bounce and squash, with soft light and rounded cards.
+- Vintage Newsprint: An old broadsheet: engraved halftone pictures, ruled columns and red pencil marks.
+- Claymation Set: Lumpy plasticine models on a tabletop set, moving in 12-a-second stop motion.
+- Punk Zine Collage: Ransom-note letters, photocopied cut-outs, tape and hot pink ink in jumpy stop motion.
+- ISOTYPE Pictograms: Flat pictograms that count: percentages become rows of repeated figures.
+- Bauhaus Poster: Red, blue and yellow geometry on aged paper with strict ruled layouts.
+- Memphis Group: 1980s pastel, squiggles, thick outlines and hard shadows with springy motion.
+- Gouache Travel Poster: Painted skies and hills with dry-brush edges and bold poster lettering.
+- Tarot Card: Gold-foil cards are dealt and flipped on dark velvet, one idea per card.
 
 ## Sizes, length and quality
 

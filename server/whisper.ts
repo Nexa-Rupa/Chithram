@@ -9,6 +9,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { DATA_DIR } from './paths.ts';
 import type { Word } from '../shared/types.ts';
+import { languageCode } from '../shared/voice.ts';
 
 const run = promisify(execFile);
 const VERSION = '1.5.5'; // the Windows build Remotion hosts and tests
@@ -28,6 +29,12 @@ function ffmpegPath() {
     /* fall through */
   }
   return 'ffmpeg';
+}
+
+/** Run the FFmpeg that ships with Remotion and return what it logs. */
+export async function runFfmpeg(args: string[], level: 'error' | 'info' = 'error'): Promise<string> {
+  const { stderr } = await run(ffmpegPath(), ['-y', '-hide_banner', '-nostats', '-loglevel', level, ...args], { timeout: 180_000, maxBuffer: 20 * 1024 * 1024, windowsHide: true });
+  return stderr;
 }
 
 let ready: Promise<typeof import('@remotion/install-whisper-cpp')> | null = null;
@@ -119,7 +126,51 @@ export async function wordTimes(audioFile: string, script: string, language: str
   }
 }
 
-function align(script: string, heard: { text: string; start: number; end: number }[]): Word[] | undefined {
+/** The words spoken in a recording, with times. Keeps whisper's punctuation, which marks the sentences. */
+export async function transcribe(audioFile: string, language: string, workDir: string, say?: (msg: string) => void): Promise<Word[]> {
+  const code = languageCode(language);
+  const model = code === 'en' ? 'base.en' : 'base';
+  const w = await prepare(model, say);
+  const wav16 = path.resolve(workDir, `hear_${path.basename(audioFile)}`);
+  await runFfmpeg(['-i', audioFile, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav16]);
+  try {
+    // whole phrases (not single tokens), so letters outside ASCII arrive in one piece
+    const base = { inputPath: wav16, whisperPath: BIN_DIR, whisperCppVersion: VERSION, model, modelFolder: DIR, tokenLevelTimestamps: false as const, tokensPerItem: 0, printOutput: false } as const;
+    const out = await w.transcribe({ ...base, language: (code ?? 'auto') as never }).catch(() => w.transcribe({ ...base, language: 'auto' }));
+    const words: Word[] = [];
+    for (const item of out.transcription) {
+      const text = item.text.replace(/\[[^\]]*\]|\([^)]*\)|♪/g, ' ').trim(); // "[Music]", "(laughs)"
+      if (!text) continue;
+      const heard: Word[] = [];
+      // the full JSON always lists tokens; the types only say so for tokenLevelTimestamps
+      for (const t of (item as unknown as { tokens: { text: string; offsets: { from: number; to: number } }[] }).tokens ?? []) {
+        if (/^\s*(\[_|<\||\[BLANK)/.test(t.text) || !t.text.trim()) continue;
+        const start = t.offsets.from / 1000;
+        const end = t.offsets.to / 1000;
+        if (t.text.startsWith(' ') || !heard.length) heard.push({ text: t.text.trim(), start, end });
+        else {
+          heard[heard.length - 1].text += t.text;
+          heard[heard.length - 1].end = end;
+        }
+      }
+      const own = text.split(/\s+/);
+      if (own.length === heard.length) words.push(...own.map((x, i) => ({ ...heard[i], text: x })));
+      else words.push(...(align(text, heard.length ? heard : [{ text: '', start: item.offsets.from / 1000, end: item.offsets.to / 1000 }]) ?? []));
+    }
+    // times never run backwards
+    let last = 0;
+    return words.map((x) => {
+      const start = Math.max(last, x.start);
+      last = start;
+      return { text: x.text, start, end: Math.max(x.end, start + 0.05) };
+    });
+  } finally {
+    await fs.rm(wav16, { force: true });
+  }
+}
+
+/** Give each word of `script` the time of the same word in `heard`. */
+export function align(script: string, heard: { text: string; start: number; end: number }[]): Word[] | undefined {
   const words = script.replace(/\*/g, '').split(/\s+/).filter(Boolean);
   if (!words.length || !heard.length) return undefined;
   const times: ({ start: number; end: number } | null)[] = words.map(() => null);

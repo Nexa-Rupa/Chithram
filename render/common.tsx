@@ -23,7 +23,7 @@ export const CaptionCtx = React.createContext<CaptionStyle>('classic');
 const CAP_FONT = "Poppins, 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', sans-serif";
 
 /** Word captions: real timings from the voice engine when present, else spread evenly. */
-export const Captions: React.FC<{ scene: RenderScene; vertical: boolean; dark?: boolean; bottom?: number }> = ({ scene, vertical, dark, bottom }) => {
+export const Captions: React.FC<{ scene: RenderScene; vertical: boolean; dark?: boolean; pale?: boolean; bottom?: number }> = ({ scene, vertical, dark, pale, bottom }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const look = React.useContext(CaptionCtx);
@@ -73,7 +73,7 @@ export const Captions: React.FC<{ scene: RenderScene; vertical: boolean; dark?: 
   if (look === 'minimal') {
     return (
       <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: pad, pointerEvents: 'none' }}>
-        <div style={{ fontFamily: CAP_FONT, fontWeight: 600, fontSize: vertical ? 46 : 36, color: dark ? '#fff' : '#fff', textShadow: '0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)', maxWidth: '84%', textAlign: 'center', lineHeight: 1.3 }}>{chunk.join(' ')}</div>
+        <div style={{ fontFamily: CAP_FONT, fontWeight: 600, fontSize: vertical ? 46 : 36, color: pale ? '#1E1B2E' : '#fff', textShadow: pale ? '0 0 10px rgba(255,255,255,0.95), 0 0 4px rgba(255,255,255,0.95)' : '0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)', maxWidth: '84%', textAlign: 'center', lineHeight: 1.3 }}>{chunk.join(' ')}</div>
       </AbsoluteFill>
     );
   }

@@ -10,21 +10,25 @@ import type { Express } from 'express';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { projectVoiceProblem } from '../shared/voice.ts';
 import { API_BASE, APP_ROOT } from './paths.ts';
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 
-const INSTRUCTIONS = `Chithram makes videos on this computer: whiteboard lectures, cartoons, tutorials, stats shorts, data charts, 3D stories, UGC reels, news reels, and motion-design pieces: logo reveals, channel intros and outros, kinetic typography, cinematic trailers, product promos and transparent overlay packs.
+const INSTRUCTIONS = `Chithram makes videos on this computer: whiteboard lectures, cartoons, tutorials, stats shorts, data charts, 3D stories, UGC reels, news reels, and motion-design pieces: logo reveals, channel intros and outros, kinetic typography, cinematic trailers, product promos and transparent overlay packs. It also has 14 illustrated explainer styles that tell a topic with pictures: isometric pastel, flat-vector science, chalkboard lesson, neon sign at night, glassmorphism, soft 3d clay, vintage newsprint, claymation set, punk zine collage, ISOTYPE pictograms, Bauhaus poster, Memphis group, gouache travel poster, tarot card.
 
 Workflow:
 1. list_styles, then get_style_guide for the chosen style. Follow its rules and the example script's shape exactly.
 2. Write the script yourself and call create_video with the scenes. Keep narration natural; about 2.3 spoken words per second.
-3. Optional voice: list_voices and pass one as "voice". The free "basic" source runs on this computer with no key: its "natural" voices (ids starting with kokoro:) are the best free choice for English narration; the others are the computer's built-in voices. For Indian languages use Sarvam; Sarvam, ElevenLabs and HeyGen voices need the user's key saved in Chithram's Settings. Captions get exact word timing automatically.
+3. Optional voice: list_voices and pass one as "voice". Without one, the video gets a free natural English voice (once installed). The free "basic" source runs on this computer with no key: its "natural" voices (ids starting with kokoro:) are the best free choice for English narration; the others are the computer's built-in voices. The natural voices speak English only: for any other narration pass "language" and choose a voice that speaks it. If a result has a voiceWarning, fix the voice or tell the user before rendering. For Indian languages use Sarvam; Sarvam, ElevenLabs and HeyGen voices need the user's key saved in Chithram's Settings. Captions get exact word timing automatically.
+If the user has their own recorded narration, call use_recording first and design the scenes around it; no voice is needed.
 4. render_video. Rendering takes a minute or more; call get_video until status is "done", then tell the user the file path.
 
 HeyGen without a key in Chithram: if the user has the HeyGen connector in this AI app, use it to make each scene's narration (text to speech) or, for UGC reels, an avatar video per scene. Pass the resulting links to attach_scene_media (audio_url or video_url) for each scene, then render_video. Attached audio replaces Chithram's own voice for that scene; an attached avatar video (UGC only) is shown full screen with its own sound.
 
 Motion-design styles (logo, intro, kinetic, trailer, promo, overlay): each scene has an "fx" (the animation; get_style_guide lists them) and, for silent scenes, "seconds". Narration may be "" in logo, intro, trailer, promo and overlay: those scenes play with music-free sound effects only. Pass the user's logo as "logo" (URL or local file path) and their colour as "brand_color"; promo and trailer scenes can show a picture via attach_scene_media image_url/image_path. "transition" (cut, fade, slide, zoom, whip, flash, glitch, iris, wipe) sets how scenes change in every style. Overlay renders give one transparent .mov per element: list them from "downloads".
+
+Illustrated styles (isometric, flatscience, chalkboard, neon, glass, clay3d, newsprint, claymation, zine, isotype, bauhaus, memphis, gouache, tarot): start each line with a picture name in square brackets, e.g. "[sun] Light hits the leaf", and set "fx" to the layout (hero, cards, flow, compare, number, hub). get_style_guide lists every picture. Narration is required.
 
 Sizes and length: pass "platform" (youtube, shorts, reels, insta-feed, square, tiktok, linkedin) or "format", "quality" (720p for a quick draft, 4k when asked) and "length_seconds" when the user names a length.
 
@@ -43,7 +47,7 @@ const SCENE = {
     expr: { type: 'string', enum: ['happy', 'talk', 'worried', 'surprised', 'neutral'] },
     setting: { type: 'string', enum: ['classroom', 'park', 'home', 'space', 'city'] },
     code: { type: 'string', description: 'Motion Tutorial only: a short code snippet.' },
-    fx: { type: 'string', description: 'Motion-design styles: the animation for this scene (see get_style_guide).' },
+    fx: { type: 'string', description: 'Motion-design styles: the animation for this scene. Illustrated styles: the layout. See get_style_guide.' },
     seconds: { type: 'number', minimum: 1, maximum: 30, description: 'Length of a silent scene in seconds (motion-design styles).' },
   },
   required: ['heading'],
@@ -87,6 +91,21 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { library: { type: 'string', enum: ['heygen_library', 'mine'] } } },
   },
   {
+    name: 'use_recording',
+    description:
+      "Use the user's own recorded audio as the narration of a whole video. Give a local file path or a URL (mp3, m4a, wav, ogg, opus, or a video's sound; up to 10 minutes). Chithram hears the words on this computer and returns the recording split into scenes. Then call create_video with recording_id and one scene per part, in the same order: write only the visuals. If it is still listening, call again with recording_id.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string' },
+        url: { type: 'string' },
+        recording_id: { type: 'string', description: 'Keep checking a recording that is still being heard.' },
+        language: { type: 'string', description: 'Language spoken in the recording, e.g. English, Telugu.' },
+        script: { type: 'string', description: 'Optional: the exact words spoken, if the user has them. Makes captions exact, and matters most outside English.' },
+      },
+    },
+  },
+  {
     name: 'create_video',
     description: 'Create a video project from a script you wrote. Returns the project id. Does not render yet.',
     inputSchema: {
@@ -99,6 +118,7 @@ const TOOLS = [
         platform: PLATFORM,
         quality: QUALITY,
         length_seconds: LENGTH,
+        recording_id: { type: 'string', description: 'From use_recording: narrate with the user\'s own audio. Send exactly one scene per part; narration is filled in for you.' },
         captions: CAPTIONS,
         language: { type: 'string', description: 'Narration language, e.g. English, Hindi, Telugu.' },
         audience: { type: 'string' },
@@ -180,6 +200,10 @@ export function createMcpServer(base = API_BASE) {
     }, 0);
     return Math.round(sec);
   };
+  const voiceWarning = (p: Json) => {
+    const bad = p.script?.scenes && p.voice ? projectVoiceProblem(p as never) : undefined;
+    return bad && `${bad.message} Pick a ${bad.language} voice with update_video (${bad.use}; needs the user's key in Chithram Settings), or attach narration made elsewhere with attach_scene_media.`;
+  };
   const brief = (p: Json) => ({
     id: p.id,
     title: p.script?.title,
@@ -196,6 +220,8 @@ export function createMcpServer(base = API_BASE) {
     durationSec: p.durationSec ? Math.round(p.durationSec * 10) / 10 : undefined,
     file: p.file,
     warning: p.warning,
+    voice: p.recording ? `the user's recording (${p.recording.name})` : p.voice?.name,
+    voiceWarning: voiceWarning(p),
     downloads: p.downloads?.length ? p.downloads : undefined,
     openInChithram: `${base}/#/p/${p.id}`,
   });
@@ -227,6 +253,22 @@ export function createMcpServer(base = API_BASE) {
       const r = await call('GET', `/api/avatars?ownership=${a.library === 'mine' ? 'private' : 'public'}`);
       return { avatars: (r.avatars as Json[]).slice(0, 50).map((x) => ({ id: x.id, name: x.name, gender: x.gender, type: x.type, preview: x.preview })) };
     },
+    use_recording: async (a) => {
+      let r: Json;
+      if (a.recording_id) r = await call('GET', `/api/recordings/${encodeURIComponent(a.recording_id)}`);
+      else {
+        r = await call('POST', '/api/recordings', { path: a.path, url: a.url });
+        r = await call('POST', `/api/recordings/${r.id}/listen`, { language: a.language, script: a.script });
+      }
+      const until = Date.now() + 45_000;
+      while (r.state === 'listening' && Date.now() < until) {
+        await sleep(1000);
+        r = await call('GET', `/api/recordings/${r.id}`);
+      }
+      if (r.state === 'error') throw new Error(r.message);
+      if (r.state !== 'done') return { recording_id: r.id, status: r.message, next: 'Still listening. Call use_recording again with this recording_id.' };
+      return { recording_id: r.id, seconds: r.duration, parts: r.scenes, next: `Call create_video with recording_id and exactly ${r.scenes.length} scenes, one per part. Keep facts to what is said.` };
+    },
     create_video: async (a) => {
       const p = await call('POST', '/api/projects', {
         style: a.style,
@@ -242,6 +284,7 @@ export function createMcpServer(base = API_BASE) {
         platform: a.platform,
         quality: a.quality,
         script: { title: a.title, scenes: a.scenes },
+        recording: a.recording_id,
         brandColor: a.brand_color,
         transition: a.transition,
       });
@@ -249,7 +292,7 @@ export function createMcpServer(base = API_BASE) {
       const b = brief(p);
       const off = b.estimatedSeconds !== undefined && a.length_seconds ? b.estimatedSeconds - a.length_seconds : 0;
       const hint = Math.abs(off) > Math.max(3, a.length_seconds * 0.1) ? ` The narration reads about ${b.estimatedSeconds}s but ${a.length_seconds}s was asked: ${off > 0 ? 'shorten' : 'lengthen'} it by about ${Math.round(Math.abs(off) * 2.3)} words with update_video first.` : '';
-      return { ...b, next: 'Call render_video (or attach_scene_media first).' + hint };
+      return { ...b, next: (b.voiceWarning ? 'Fix the voice first (see voiceWarning), then call render_video.' : 'Call render_video (or attach_scene_media first).') + hint };
     },
     update_video: async (a) => {
       const body: Json = {};

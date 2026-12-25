@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { VoiceCollection, VoiceInfo, VoiceProvider, VoiceRef } from '../shared/types.ts';
+import type { VoiceProblem } from '../shared/voice.ts';
 import { api, type Meta } from './api.ts';
 
 type Collection = VoiceCollection;
@@ -58,7 +59,7 @@ export function VoiceButton({ value, meta, onChange, disabled }: { value: VoiceR
         <span className="voice-btn-text">
           <span className="strong">{value.name}</span>
           <span className="muted small">
-            {PROVIDER_LABEL[value.provider]}
+            {value.id.startsWith('kokoro:') ? 'Free natural voice' : PROVIDER_LABEL[value.provider]}
             {value.language ? ` · ${value.language}` : ''}
             {value.speed && value.speed !== 1 ? ` · ${value.speed}×` : ''}
           </span>
@@ -79,6 +80,24 @@ export function VoiceButton({ value, meta, onChange, disabled }: { value: VoiceR
           document.body,
         )}
     </>
+  );
+}
+
+/** Shown under the voice when it can't speak the video's language. */
+export function VoiceWarning({ problem, meta }: { problem?: VoiceProblem; meta: Meta | null }) {
+  if (!problem) return null;
+  const connected = [meta?.sarvam && problem.use.includes('Sarvam') && 'Sarvam', meta?.elevenlabs && 'ElevenLabs', meta?.heygen && 'HeyGen'].filter(Boolean);
+  return (
+    <div className="notice small voice-warning" role="status">
+      {problem.message}{' '}
+      {connected.length ? (
+        <>Press Change and pick a {connected.join(' or ')} voice.</>
+      ) : (
+        <>
+          For {problem.language}, add a {problem.use} key in <a className="link" href="#/settings">Settings</a>.
+        </>
+      )}
+    </div>
   );
 }
 
@@ -163,7 +182,7 @@ function VoiceModal({ meta, value, onClose, onPick }: { meta: Meta | null; value
         </div>
         {!anyPremium && (
           <div className="notice small">
-            Free voices: "natural" ones sound best for English (first use downloads about 90 MB). For Indian languages, add a Sarvam key in <a className="link" href="#/settings" onClick={onClose}>Settings</a>.
+            Free voices: "natural" ones sound best for English{meta?.naturalVoices ? '' : ' (first use downloads about 90 MB)'}. For Indian languages, add a Sarvam key in <a className="link" href="#/settings" onClick={onClose}>Settings</a>.
           </div>
         )}
         <div className="modal-tools">

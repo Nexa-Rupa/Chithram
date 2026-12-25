@@ -103,7 +103,7 @@ const Stage: React.FC<{ scene: RenderScene; index: number; p: VideoProps }> = ({
             border: `6px solid ${INK}`,
             borderRadius: 40,
             padding: vertical ? '30px 40px' : '24px 34px',
-            fontFamily: '"Baloo 2", sans-serif',
+            fontFamily: '"Baloo Two", sans-serif',
             fontWeight: 800,
             fontSize: vertical ? 58 : 48,
             color: INK,
@@ -117,7 +117,7 @@ const Stage: React.FC<{ scene: RenderScene; index: number; p: VideoProps }> = ({
           <div style={{ position: 'absolute', bottom: -44, left: tailX, width: 0, height: 0, borderLeft: '28px solid transparent', borderRight: '28px solid transparent', borderTop: `44px solid ${INK}` }} />
         </div>
       )}
-      <div style={{ position: 'absolute', top: vertical ? 120 : 34, left: 40, background: '#FFD23F', border: `5px solid ${INK}`, borderRadius: 16, padding: '8px 22px', fontFamily: '"Baloo 2", sans-serif', fontWeight: 800, fontSize: vertical ? 44 : 34, color: INK, transform: `rotate(-2deg) translateX(${(1 - enter) * -400}px)` }}>
+      <div style={{ position: 'absolute', top: vertical ? 120 : 34, left: 40, background: '#FFD23F', border: `5px solid ${INK}`, borderRadius: 16, padding: '8px 22px', fontFamily: '"Baloo Two", sans-serif', fontWeight: 800, fontSize: vertical ? 44 : 34, color: INK, transform: `rotate(-2deg) translateX(${(1 - enter) * -400}px)` }}>
         {caption}
       </div>
       <Mark ink={INK} />
@@ -132,7 +132,7 @@ export const CartoonVideo: React.FC<VideoProps> = (p) => {
   return (
     <AbsoluteFill style={{ background: "#FFF1D6" }}>
       <Sequence durationInFrames={TITLE_FRAMES}>
-        <TitleCard title={p.title} accent={p.accent} kicker="A Chithram cartoon" bg="#FFF1D6" ink={INK} font={'"Baloo 2", sans-serif'} />
+        <TitleCard title={p.title} accent={p.accent} kicker="A Chithram cartoon" bg="#FFF1D6" ink={INK} font={'"Baloo Two", sans-serif'} />
       </Sequence>
       {p.scenes.map((s, i) => {
         const from = at;

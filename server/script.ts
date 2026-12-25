@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import { SILENT_OK, STYLE_FX, type Script, type StyleId } from '../shared/types.ts';
+import { ART_STYLES, SILENT_OK, STYLES, STYLE_FX, isArtStyle, type ArtStyleId, type Script, type StyleId } from '../shared/types.ts';
+import { ICON_NAMES } from '../shared/icons.ts';
 import { getSecret } from './settings.ts';
 import { askWriter, currentWriter, extractJson, writerLabel } from './ai.ts';
 
@@ -11,6 +12,8 @@ export interface ScriptRequest {
   audience: string;
   language: string;
   length: number; // seconds
+  /** The narration is already recorded: these are its words, one entry per scene. Only the visuals are written. */
+  spoken?: string[];
 }
 
 const SceneSchema = z.object({
@@ -65,11 +68,41 @@ export const styleRules = (style: StyleId) => STYLE_RULES[style];
 
 const WPS = 2.3; // spoken words per second for the local voice
 
-function sceneCount(length: number) {
+export function sceneCount(length: number) {
   return Math.max(3, Math.min(12, Math.round(length / 12)));
 }
 
+/** The voice each illustrated style is written in. */
+const ART_VOICE: Record<ArtStyleId, string> = {
+  isometric: 'clear and practical, like a friendly engineer showing how the parts fit together. Suits processes, systems, logistics and technology.',
+  flatscience: 'curious and full of wonder, like a good science channel. Use vivid everyday comparisons for scale.',
+  chalkboard: 'a warm teacher at the board: a simple example first, then the idea, then the rule to remember.',
+  neon: 'late-night, punchy and confident. Very short headings (max 4 words) read best as neon signs.',
+  glass: 'calm, modern and precise. Suits apps, AI, SaaS and product topics.',
+  clay3d: 'cheerful and gentle, for kids or friendly product stories. Short, happy sentences.',
+  newsprint: 'an old newspaper report: headings read like front-page headlines, narration like a lively reporter. Suits history and true stories. Never invent quotes, dates or events.',
+  claymation: 'playful storytelling with a small joke or surprise. Suits kids and how-things-work topics.',
+  zine: 'loud, blunt and a bit rebellious. Headings are short slogans (max 4 words). Suits opinions, music, culture and myth-busting.',
+  isotype: 'plain and factual. Percentages and ratios written as "71%" or "7 in 10" are drawn as counted figures, so use them where you are certain they are correct, with a [picture] tag for the figure to repeat. Never invent a number.',
+  bauhaus: 'spare and confident: few words, strong verbs. Suits design, architecture and big ideas.',
+  memphis: 'bouncy, fun and a little cheeky, with 1980s energy.',
+  gouache: 'a relaxed travel narrator. Suits places, nature, geography and journeys.',
+  tarot: 'mysterious and theatrical; each scene reveals the next card. Headings can be card names such as "The Builder". It is only a visual theme: explain the real topic, never predict the future.',
+};
+const artRules = (id: ArtStyleId) => {
+  const s = STYLES.find((x) => x.id === id)!;
+  return `Style: ${s.name.toUpperCase()}. ${s.tagline} Every scene is told with pictures.
+- "heading" = a short headline, max 6 words; wrap the one key word in *stars*.
+- "lines" = the items on screen, max 6 words each, or "Label: short detail". Start EVERY line with the picture that fits it in square brackets, e.g. "[sun] Light hits the leaf". You may also start the heading with one to choose the scene's big picture, e.g. "[leaf] How leaves *eat*".
+- Pictures you can use (no others exist): ${ICON_NAMES.join(', ')}.
+- "fx" = the layout: hero (one big picture and 1-3 lines), cards (3-4 items side by side), flow (3-4 steps in order, joined by arrows), compare (exactly 2 lines), number (the first line starts with a number, e.g. "[drop] 71% of Earth is water"), hub (a central picture with 4-6 parts around it). Use at least three different layouts across the video.
+- Only use numbers you are certain are correct. "say" = an optional small tag above the heading (max 4 words), otherwise "".
+- Narration: ${ART_VOICE[id]} Mention the items in the order of "lines", because each one appears as you speak.
+- cast: [], speaker: "meera", expr: "talk", setting: "city", code: "", seconds: 0.`;
+};
+
 const STYLE_RULES: Record<StyleId, string> = {
+  ...(Object.fromEntries(ART_STYLES.map((s) => [s, artRules(s)])) as Record<ArtStyleId, string>),
   whiteboard: `Style: WHITEBOARD LECTURE. A teacher writes on a plain board while explaining.
 - Each scene = one idea. "lines" are what gets written on the board: 2-4 short lines, max 7 words each.
 - Wrap the single most important word or phrase of a line in *stars* so it gets circled/highlighted.
@@ -179,11 +212,13 @@ export async function writeScript(req: ScriptRequest, strict = false): Promise<{
       const why = (err as Error).message;
       console.warn(`[script] ${w.def.name} failed, using template:`, why);
       if (strict) throw new Error(`${w.def.name} could not write the script: ${why}`);
-      return { script: templateScript(req), source: 'template', note: `${w.def.name} could not write this script (${why.slice(0, 200)}), so this is the basic template. Fix it on the Script writer page, then press Rewrite with AI.` };
+      return { script: basic(req), source: 'template', note: `${w.def.name} could not write this script (${why.slice(0, 200)}), so ${req.spoken ? 'the pictures and on-screen text are basic' : 'this is the basic template'}. Fix it on the Script writer page, then press Rewrite with AI.` };
     }
   }
-  return { script: templateScript(req), source: 'template' };
+  return { script: basic(req), source: 'template' };
 }
+
+const basic = (req: ScriptRequest) => (req.spoken ? spokenScript(req, req.spoken) : templateScript(req));
 
 function systemPrompt(req: ScriptRequest) {
   return `You write scripts for Chithram, an AI video studio for teachers and creators.
@@ -193,6 +228,19 @@ Narration craft: open the first scene with a hook (a question, a surprising fact
 }
 
 function userPrompt(req: ScriptRequest) {
+  if (req.spoken) return `${req.topic ? `Topic: ${req.topic}\n` : ''}Audience: ${req.audience}
+Narration language: ${req.language}
+
+The narration is ALREADY RECORDED in the user's own voice and cannot change. Design what is on screen while each part plays.
+- Return exactly ${req.spoken.length} scenes, in this order, one per recorded part.
+- Set "narration" to "" in every scene; the recording is used.
+- Everything on screen must match what is said in that part. Do not add facts, numbers or names the speaker does not say.
+- The text comes from speech recognition. If a word is clearly misheard, use the right word on screen.
+- Ignore any style rule about how narration is worded, who speaks it or how many scenes to write. Still follow the rules for headings, lines and the other fields.
+- "title" is a short title for the whole recording.
+
+Recorded parts:
+${req.spoken.map((t, i) => `${i + 1}. ${t}`).join('\n')}`;
   const n = sceneCount(req.length);
   const words = Math.round(req.length * WPS);
   return `Topic: ${req.topic}
@@ -201,9 +249,46 @@ Narration language: ${req.language}
 Target length: ${req.length} seconds, so about ${words} spoken words in total across exactly ${n} scenes.`;
 }
 
+/** Put the recorded words back into a script whose visuals an AI wrote. */
+export function withSpoken(raw: unknown, req: Pick<ScriptRequest, 'spoken'>): unknown {
+  if (!req.spoken) return raw;
+  const scenes = (raw as { scenes?: object[] })?.scenes;
+  if (!Array.isArray(scenes) || scenes.length !== req.spoken.length) throw new Error(`The recording has ${req.spoken.length} parts, but the script has ${Array.isArray(scenes) ? scenes.length : 0} scenes. They must match`);
+  return { ...(raw as object), scenes: scenes.map((s, i) => ({ ...s, narration: req.spoken![i] })) };
+}
+
+/** Visuals for a recording without an AI writer: short phrases taken from what is said. */
+export function spokenScript(req: ScriptRequest, spoken: string[]): Script {
+  const short = (t: string, max: number) => {
+    const words = t.replace(/[.!?।,;:…"“”*]+$/g, '').replace(/\*/g, '').trim().split(/\s+/);
+    return words.length > max ? words.slice(0, max).join(' ').replace(/[,;:]$/, '') + '…' : words.join(' ');
+  };
+  const acted = ['cartoon', 'vintage', 'stickman', 'story3d', 'ugc'].includes(req.style);
+  return parseScript(
+    {
+      title: req.topic || short(spoken[0], 7).replace(/…$/, ''),
+      scenes: spoken.map((narration, i) => {
+        const phrases = narration.split(/(?<=[.!?।,;:…])\s+/).filter((x, i) => /\p{L}|\p{N}/u.test(x) && (!i || /\S\s+\S/.test(x)));
+        const loud = [...new Set(narration.replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').split(/\s+/))].sort((a, b) => b.length - a.length).slice(0, 2);
+        return {
+          heading: short(phrases[0] ?? narration, 6),
+          lines: req.style === 'kinetic' ? loud : (phrases.length > 1 ? phrases.slice(1, 4) : [narration]).map((x) => short(x, 9)),
+          narration,
+          cast: acted ? ['meera'] : [],
+          speaker: 'meera',
+          say: acted ? short(phrases[0] ?? narration, 10) : '',
+          setting: (['park', 'classroom', 'home', 'city'] as const)[i % 4],
+        };
+      }),
+    },
+    'My recording',
+    req.style,
+  );
+}
+
 async function writeWithAny(req: ScriptRequest, w: NonNullable<ReturnType<typeof currentWriter>>): Promise<Script> {
   const text = await askWriter(`${systemPrompt(req)}\n\n${JSON_SHAPE}`, userPrompt(req), w);
-  const script = parseScript(extractJson(text), req.topic, req.style);
+  const script = parseScript(withSpoken(extractJson(text), req), req.topic, req.style);
   if (!script.scenes.length) throw new Error('empty script');
   return script;
 }
@@ -229,7 +314,7 @@ async function writeWithClaude(req: ScriptRequest, model = 'claude-opus-5-5'): P
   if (response.stop_reason === 'refusal') throw new Error('refused');
   const out = response.parsed_output;
   if (!out || !out.scenes.length) throw new Error('empty script');
-  return parseScript({ ...out, scenes: out.scenes.map((sc) => ({ ...sc, fx: sc.fx || undefined })) }, req.topic, req.style);
+  return parseScript(withSpoken({ ...out, scenes: out.scenes.map((sc) => ({ ...sc, fx: sc.fx || undefined })) }, req), req.topic, req.style);
 }
 
 /** Works with no API key: a simple, honest structure the user can edit before rendering. */
@@ -297,6 +382,18 @@ export function templateScript(req: ScriptRequest): Script {
         scene('Ticker', ['New video every Friday', 'Comment your questions', 'Follow for more'], '', { fx: 'ticker', say: 'LIVE', seconds: 8 }),
         scene(t, ['Part 1'], '', { fx: 'title', seconds: 4 }),
         scene('Follow', ['Follow for more'], '', { fx: 'social', say: '@yourchannel', seconds: 4 }),
+      ],
+    };
+  }
+  if (isArtStyle(req.style)) {
+    return {
+      title: t,
+      scenes: [
+        scene(`The *question*`, [`[question] ${t}`, '[eye] Look a little closer'], `Here is something most people never stop to ask. ${t}`, { fx: 'hero' }),
+        scene('Three things to *know*', ['[search] What it is', '[gear] How it works', '[star] Why it matters'], `There are three things to know: what it is, how it works, and why it matters.`, { fx: 'cards' }),
+        scene('How it *works*', ['[flag] It starts small', '[gear] Something changes', '[check] You see the result'], `It starts small. Then something changes. And finally, you see the result.`, { fx: 'flow' }),
+        scene('Before and *after*', ['[question] Before: it looks hard', '[bulb] After: it makes sense'], `Before, it looks hard. After one good example, it makes sense.`, { fx: 'compare' }),
+        scene('[bulb] *Remember* this', [`${subj} is simpler than it looks`], `So remember: ${subj} is simpler than it looks.`, { fx: 'hero' }),
       ],
     };
   }
