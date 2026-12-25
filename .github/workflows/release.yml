@@ -1,5 +1,6 @@
 # Builds the Windows installer when a version tag is pushed
 # (git tag v0.2.0 && git push origin v0.2.0) and attaches it to a draft GitHub release.
+# Run by hand on a branch, it only builds and checks the installer; no release is made.
 # macOS and Linux come later: add them to the matrix below (the electron-builder
 # config in package.json already has mac and linux targets).
 name: Release
@@ -24,7 +25,27 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
-      - name: Package and upload to the draft release
-        run: npx electron-builder --win --publish always
+      - name: Package
+        run: npx electron-builder --win --publish never
+      - name: Check the packaged files
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          ls -l "release/Chithram-Setup-$v-win-x64.exe" "release/Chithram-Setup-$v-win-x64.exe.blockmap" release/latest.yml
+          grep -q "^version: $v$" release/latest.yml
+      # One command creates the draft with every file. electron-builder's own publisher uploads in
+      # parallel and can create two drafts, splitting the files between them.
+      - name: Create the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$v" ]; then echo "Tag $TAG does not match version $v in package.json"; exit 1; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "A release for $TAG already exists"; exit 1; fi
+          gh release create "$TAG" --draft --verify-tag --title "Chithram $v" --notes "" \
+            "release/Chithram-Setup-$v-win-x64.exe" \
+            "release/Chithram-Setup-$v-win-x64.exe.blockmap" \
+            release/latest.yml
