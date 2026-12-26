@@ -1,5 +1,6 @@
 # Builds the Windows installer when a version tag is pushed
 # (git tag v0.2.0 && git push origin v0.2.0) and attaches it to a draft GitHub release.
+# The release text comes from release-notes/<version>.md; write it before pushing the tag.
 # Run by hand on a branch, it only builds and checks the installer; no release is made.
 # macOS and Linux come later: add them to the matrix below (the electron-builder
 # config in package.json already has mac and linux targets).
@@ -22,6 +23,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check the tag, version and release notes
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$v" ]; then echo "Tag $TAG does not match version $v in package.json"; exit 1; fi
+          if [ ! -s "release-notes/$v.md" ]; then echo "Write release-notes/$v.md first"; exit 1; fi
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
@@ -43,9 +53,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           v=$(node -p "require('./package.json').version")
-          if [ "$TAG" != "v$v" ]; then echo "Tag $TAG does not match version $v in package.json"; exit 1; fi
           if gh release view "$TAG" >/dev/null 2>&1; then echo "A release for $TAG already exists"; exit 1; fi
-          gh release create "$TAG" --draft --verify-tag --title "Chithram $v" --notes "" \
+          sum=$(sha256sum "release/Chithram-Setup-$v-win-x64.exe" | cut -c1-64)
+          { cat "release-notes/$v.md"; printf '\nSHA-256: `%s`\n' "$sum"; } > notes.md
+          gh release create "$TAG" --draft --verify-tag --title "Chithram $v" --notes-file notes.md \
             "release/Chithram-Setup-$v-win-x64.exe" \
             "release/Chithram-Setup-$v-win-x64.exe.blockmap" \
             release/latest.yml
